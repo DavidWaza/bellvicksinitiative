@@ -11,16 +11,22 @@
           <span
             :class="
               cn(
-                'relative flex size-20 items-center justify-center rounded-2xl sm:size-24',
-                tip.good ? 'bg-mint-100 text-forest-500' : 'bg-base-100 text-base-500',
+                'relative block size-20 rounded-2xl ring-2 ring-offset-2 ring-offset-base-0 sm:size-24',
+                tip.good ? 'ring-forest-500' : 'ring-base-150',
               )
             "
           >
-            <NIcon :name="tip.icon" weight="duotone" size="3rem" :class="tip.iconClass" />
+            <!-- Example photo (stock, illustrative only; credited on /credits) -->
+            <NBlobImage
+              :image="tip.image"
+              mask="none"
+              sizes="xs:96px sm:96px"
+              :class="cn('size-full rounded-2xl', !tip.good && 'opacity-80 grayscale-[35%]')"
+            />
             <span
               :class="
                 cn(
-                  'absolute -bottom-2 flex size-7 items-center justify-center rounded-full ring-2 ring-base-0',
+                  'absolute -bottom-2 left-1/2 flex size-7 -translate-x-1/2 items-center justify-center rounded-full ring-2 ring-base-0',
                   tip.good ? 'bg-forest-500 text-base-0' : 'bg-red-600 text-base-0',
                 )
               "
@@ -99,8 +105,9 @@
 </template>
 
 <script setup lang="ts">
+import type { ImageSlot } from "~/shared/image";
+import { photo } from "~/shared/photos";
 import { ROUTES } from "~/shared/site-routes";
-import type { IconName } from "~/utils/icons";
 
 /** Photo for the character. Held as an object URL in the browser; never uploaded in this version. */
 defineProps<{ name: string }>();
@@ -113,10 +120,11 @@ const consent = defineModel<boolean>("consent", { required: true });
 const MAX_BYTES = 10 * 1024 * 1024;
 const error = ref("");
 
-const TIPS: { label: string; icon: IconName; good: boolean; iconClass?: string }[] = [
-  { label: "Smiling, facing you", icon: "user", good: true },
-  { label: "Facing away", icon: "user", good: false, iconClass: "opacity-50 -scale-x-100" },
-  { label: "Group photo", icon: "community", good: false },
+/** Example photos: stock stand-ins showing each case (never captioned as real children). */
+const TIPS: { label: string; image: ImageSlot; good: boolean }[] = [
+  { label: "Smiling, facing you", image: photo("/images/storybook/tip-good.jpg", "girlSmiling", "A child smiling at the camera"), good: true },
+  { label: "Facing away", image: photo("/images/storybook/tip-away.jpg", "childFacingAway", "A child facing away from the camera"), good: false },
+  { label: "Group photo", image: photo("/images/storybook/tip-group.jpg", "childrenWithBooks", "A group of children"), good: false },
 ];
 
 function onFile(event: Event) {

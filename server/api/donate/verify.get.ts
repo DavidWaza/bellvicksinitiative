@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   )
     return apiFail("We couldn't find that payment.");
 
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
+  const ip = clientIp(event);
   const hour = Math.floor(Date.now() / 3_600_000);
   if ((await kvIncr(`limit:verify:${ip}:${hour}`, 3600)) > 30)
     return apiFail("Too many checks just now. Please try again in an hour, or contact us.");

@@ -1,23 +1,18 @@
-import { writeStories } from "../../../app/features/site/storybook/infrastructure/mock/story-templates";
-import { buildCoverPrompt } from "../../../app/features/site/storybook/infrastructure/mock/cover-prompts";
-import {
-  AGE_MAX,
-  AGE_MIN,
-  EYE_COLOURS,
-  NAME_MAX,
-  type StoryDraft,
-} from "../../../app/features/site/storybook/domain/storybook-types";
+import { writeStories } from "../../../app/features/site/storybook/domain/story-templates";
+import { buildCoverPrompt } from "../../../app/features/site/storybook/domain/cover-prompts";
+import { parseStoryDraft } from "../../../app/features/site/storybook/domain/storybook-types";
 
 /**
  * POST /api/storybook/covers — illustrates the three personalised covers for one child.
  *
- * multipart/form-data: `photo` (JPG/PNG/WebP, ≤4 MB; the browser shrinks it first) + `draft` (JSON of the questionnaire).
- * The stories are re-written HERE from the answers (never trusted from the browser), then each
- * cover is drawn by OpenAI's GPT Image model (the same model family Flick uses), with the child's
- * photo as the likeness reference. Nothing is stored: the photo goes to OpenAI and is discarded.
+ * multipart/form-data: `photo` (JPG/PNG/WebP; the browser shrinks it first) + `draft` (JSON of the
+ * questionnaire, checked by the shared parseStoryDraft). The stories are re-written HERE from the
+ * answers (never trusted from the browser), then each cover is drawn by OpenAI's GPT Image model,
+ * with the child's photo as the likeness reference. Nothing is stored: the photo goes to OpenAI
+ * and is discarded.
  *
- * Off until NUXT_OPENAI_API_KEY is set. Spending guards: per-IP and site-wide daily limits.
- * Answers with the ApiResponse envelope; `status: false` on HTTP 200 for expected failures.
+ * Off until NUXT_OPENAI_API_KEY is set. Spending guards: per-visitor and site-wide daily limits
+ * in the shared store (kv.ts), so they hold across every Vercel instance.
  */
 
 type CoverResult = { id: string; coverUrl: string };
@@ -27,46 +22,14 @@ const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
 /** Vercel functions accept at most 4.5 MB per request; the browser shrinks photos first. */
 const MAX_BYTES = 4 * 1024 * 1024;
 
-/** Daily spending guard, per visitor and for the whole site (shared store, see kv.ts). */
+/**
+ * Daily spending guard. The visitor's own count is checked FIRST: a visitor already over their
+ * limit must not use up the site-wide budget (one abusive visitor could otherwise block everyone).
+ */
 async function allow(ip: string, perIp: number, perDay: number): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
-  const mine = await kvIncr(`limit:covers:${day}:${ip}`, 86_400);
-  const total = await kvIncr(`limit:covers:${day}:all`, 86_400);
-  return mine <= perIp && total <= perDay;
-}
-
-function parseDraft(raw: string | undefined): Omit<StoryDraft, "hasPhoto"> | null {
-  try {
-    const d = JSON.parse(raw ?? "");
-    const text = (v: unknown, max: number) =>
-      typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null;
-    const name = text(d.name, NAME_MAX);
-    const from = text(d.from, 40);
-    if (!name || !from) return null;
-    if (d.gender !== "girl" && d.gender !== "boy") return null;
-    const age = Number(d.age);
-    if (!Number.isInteger(age) || age < AGE_MIN || age > AGE_MAX) return null;
-    if (!EYE_COLOURS.some((e) => e.value === d.eyeColour)) return null;
-    if (d.guardianConsent !== true) return null;
-    const answers: StoryDraft["answers"] = {};
-    for (const key of ["activities", "funny", "food", "place", "other"] as const) {
-      const a = text(d.answers?.[key], 200);
-      if (a) answers[key] = a;
-    }
-    return {
-      name,
-      from,
-      gender: d.gender,
-      age,
-      eyeColour: d.eyeColour,
-      guardianConsent: true,
-      answers,
-      dedication: "",
-      email: "",
-    };
-  } catch {
-    return null;
-  }
+  if ((await kvIncr(`limit:covers:${day}:${ip}`, 86_400)) > perIp) return false;
+  return (await kvIncr(`limit:covers:${day}:all`, 86_400)) <= perDay;
 }
 
 async function drawCover(
@@ -110,13 +73,19 @@ export default defineEventHandler(async (event) => {
 
   const parts = await readMultipartFormData(event);
   const photo = parts?.find((p) => p.name === "photo" && p.data?.length);
-  const draft = parseDraft(parts?.find((p) => p.name === "draft")?.data.toString("utf8"));
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(parts?.find((p) => p.name === "draft")?.data.toString("utf8") ?? "");
+  } catch {
+    /* handled below */
+  }
+  const draft = parseStoryDraft(raw, { requireEmail: false });
   if (!photo || !photo.type || !ALLOWED.has(photo.type) || photo.data.length > MAX_BYTES)
-    return fail("Please use a JPG, PNG or WebP photo under 10 MB.");
+    return fail("Please use a JPG, PNG or WebP photo.");
   if (!draft) return fail("Some details were missing. Please go back and check the form.");
 
   // Only valid requests count towards the daily limits.
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
+  const ip = clientIp(event);
   if (!(await allow(ip, Number(config.storybookCoversPerIp), Number(config.storybookCoversPerDay))))
     return fail(
       "We've reached today's limit for illustrated covers. Your drawn covers are ready below; please try again tomorrow.",

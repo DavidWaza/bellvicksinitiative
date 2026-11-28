@@ -21,3 +21,12 @@ export function formatMoney(amount: number, currency: Currency = DEFAULT_CURRENC
   }
   return fmt.format(amount);
 }
+
+/** The currency's sign as formatMoney shows it ("₦", "US$", "£", "€", "CA$"), e.g. for an input prefix. */
+export function currencySymbol(currency: Currency = DEFAULT_CURRENCY): string {
+  return (
+    new Intl.NumberFormat("en-NG", { style: "currency", currency })
+      .formatToParts(0)
+      .find((p) => p.type === "currency")?.value ?? currency
+  );
+}

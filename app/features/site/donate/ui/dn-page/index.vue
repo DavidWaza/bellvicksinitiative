@@ -82,18 +82,31 @@
                 :error="errors.amount"
                 class="mt-2"
               >
-                <NInput
-                  :id="f.id"
-                  v-model="amountText"
-                  inputmode="decimal"
-                  :aria-describedby="f.describedby"
-                  :invalid="f.invalid"
-                />
+                <!-- The selected currency's sign, inside the box (decorative: the currency is
+                     announced by the Currency choice above) -->
+                <div class="relative">
+                  <span
+                    aria-hidden="true"
+                    class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 font-medium text-base-500"
+                    >{{ symbol }}</span
+                  >
+                  <NInput
+                    :id="f.id"
+                    v-model="amountText"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    step="any"
+                    :style="{ paddingLeft: `calc(1.6rem + ${symbol.length}ch)` }"
+                    :aria-describedby="f.describedby"
+                    :invalid="f.invalid"
+                  />
+                </div>
               </NField>
             </fieldset>
 
             <div class="grid gap-5 sm:grid-cols-2">
-              <NField v-slot="f" label="Your name" :error="errors.name">
+              <NField v-slot="f" label="Full name" :error="errors.name">
                 <NInput
                   :id="f.id"
                   v-model="name"
@@ -120,7 +133,6 @@
               v-slot="f"
               label="Additional information"
               optional
-              hint="Anything you'd like us to know: a dedication, how you'd like to give, or a question."
               :error="errors.message"
             >
               <NTextarea
@@ -133,14 +145,19 @@
               />
             </NField>
 
-            <!-- Naira is paid online; other currencies can't be charged yet, so they're pledged. -->
+            <!-- One-off naira gifts are paid online. Monthly gifts, and gifts in currencies Paystack
+                 can't charge yet, are pledged: the team follows up. -->
             <div
               v-if="!payOnline"
               class="flex items-start gap-3 rounded-2xl bg-sky-50 p-4 text-sm text-base-900"
               role="note"
             >
               <NIcon name="info" size="1.4rem" class="shrink-0 text-sky-700" />
-              <p>
+              <p v-if="frequency === 'monthly'">
+                <strong>Monthly gifts are pledged.</strong> We'll email you to set up your monthly
+                gift. To give once by card now, choose One-off.
+              </p>
+              <p v-else>
                 <strong>Online payment is in Naira.</strong> Gifts in {{ currency }} are pledged:
                 we'll email you how to complete your gift. To pay by card now, choose NGN (cards
                 from abroad are welcome).
@@ -219,7 +236,12 @@ import { useForm } from "vee-validate";
 import { photo } from "~/shared/photos";
 import { SITE_INFO } from "~/shared/site-info";
 import { ROUTES } from "~/shared/site-routes";
-import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from "~/utils/format-money";
+import {
+  currencySymbol,
+  formatMoney,
+  SUPPORTED_CURRENCIES,
+  type Currency,
+} from "~/utils/format-money";
 import type { IconName } from "~/utils/icons";
 import type { Tone } from "~/utils/tones";
 import {
@@ -261,19 +283,23 @@ const [email, emailAttrs] = defineField("email");
 const [message, messageAttrs] = defineField("message");
 
 const presets = computed(() => PRESET_AMOUNTS[(currency.value ?? "NGN") as Currency]);
+const symbol = computed(() => currencySymbol((currency.value ?? "NGN") as Currency));
 // Switching currency resets the amount to that currency's second preset.
 watch(currency, (c) => (amount.value = PRESET_AMOUNTS[(c ?? "NGN") as Currency][1]));
 
 /** Free-text amount, kept in sync with the numeric field (empty when a preset is chosen). */
 const amountText = computed({
   get: () => (amount.value && !presets.value.includes(amount.value) ? String(amount.value) : ""),
-  set: (v: string) => {
-    const n = Number(v.replace(/[^\d.]/g, ""));
-    amount.value = v.trim() === "" || Number.isNaN(n) ? undefined : n;
+  // A number input's v-model hands back a number (Vue casts type="number"), or "" when empty.
+  set: (v: string | number) => {
+    const text = String(v).trim();
+    const n = Number(text);
+    amount.value = text === "" || Number.isNaN(n) ? undefined : n;
   },
 });
 
-const payOnline = computed(() => canPayOnline(currency.value));
+/** One-off gifts in naira are paid by card ("Give"); everything else is pledged ("Pledge"). */
+const payOnline = computed(() => canPayOnline(currency.value) && frequency.value === "once");
 /** Stays true while the browser leaves for Paystack's page. */
 const redirecting = ref(false);
 // Coming Back from Paystack's page restores this page from the browser cache: re-enable the button.
@@ -293,7 +319,7 @@ const submitLabel = computed(() => {
 });
 
 const onSubmit = handleSubmit(async (values) => {
-  if (canPayOnline(values.currency)) {
+  if (canPayOnline(values.currency) && values.frequency === "once") {
     if (values.amount < MIN_ONLINE_GIFT_NGN || values.amount > MAX_ONLINE_GIFT_NGN) {
       setFieldError(
         "amount",

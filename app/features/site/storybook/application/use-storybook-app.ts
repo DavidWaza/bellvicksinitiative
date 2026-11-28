@@ -66,15 +66,34 @@ export default function useStorybookApp(options: {
       draft.dedication = defaultDedication(draft.name.trim(), draft.from.trim());
   }
 
+  /**
+   * What was last sent, so going back and pressing "Write my books" again with nothing changed
+   * doesn't email the team twice or spend the AI-cover budget again.
+   */
+  let sentKey = "";
+  let illustratedKey = "";
+  const keyOf = () => JSON.stringify(payload()) + (photo.value ? `|${photo.value.size}` : "");
+  /** True while the email step is writing the books: a double-click mustn't run it twice. */
+  let advancing = false;
+
   /** Advances one step. On the email step this writes the books first. */
   async function next() {
-    if (!canContinue.value) return;
+    if (!canContinue.value || advancing) return;
     if (step.value === "email") {
-      await generate();
-      goTo(stepIndex.value + 1);
-      void illustrate(); // covers arrive while the customer reads the stories
-      // The storybook team gets the details + photo. Never blocks or bothers the parent.
-      void options.deps.submitStorybook(payload(), photo.value).catch(() => undefined);
+      advancing = true;
+      try {
+        await generate();
+        goTo(stepIndex.value + 1);
+        const key = keyOf();
+        if (key !== illustratedKey || coverState.value === "failed") void illustrate(); // covers arrive while the customer reads
+        // The storybook team gets the details + photo. Never blocks or bothers the parent.
+        if (key !== sentKey) {
+          sentKey = key;
+          void options.deps.submitStorybook(payload(), photo.value).catch(() => (sentKey = ""));
+        }
+      } finally {
+        advancing = false;
+      }
       return;
     }
     goTo(stepIndex.value + 1);
@@ -82,12 +101,14 @@ export default function useStorybookApp(options: {
 
   /** Draws the AI covers from the photo and slots each one into its book. Never throws. */
   async function illustrate() {
-    if (!photo.value || !books.value.length) return;
+    if (!photo.value || !books.value.length || coverState.value === "working") return;
+    illustratedKey = keyOf();
     coverState.value = "working";
     coverMessage.value = "";
     try {
       const res = await illustrateMutation.mutateAsync({ input: payload(), photo: photo.value });
       if (!res.status) {
+        illustratedKey = ""; // let a retry try again
         coverState.value = "failed";
         coverMessage.value = res.message ?? "";
         return;
@@ -103,6 +124,7 @@ export default function useStorybookApp(options: {
       }));
       coverState.value = "done";
     } catch {
+      illustratedKey = "";
       coverState.value = "failed";
       coverMessage.value =
         "We couldn't illustrate the covers just now. Your drawn covers are ready.";
@@ -126,6 +148,8 @@ export default function useStorybookApp(options: {
   }
 
   function restart() {
+    sentKey = "";
+    illustratedKey = "";
     Object.assign(draft, emptyDraft());
     books.value = [];
     selected.value = [];

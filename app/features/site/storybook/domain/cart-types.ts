@@ -28,7 +28,15 @@ export interface CartItem {
   photo?: string;
   child: ChildDetails;
   quantity: number;
+  /** Add the matching colouring book (one per copy of the storybook). */
+  colouring?: boolean;
 }
+
+/** The optional add-on offered with every storybook. */
+export const COLOURING_BOOK = {
+  name: "Colouring book",
+  blurb: "A matching colouring book with the same story and characters to colour in.",
+};
 
 /** A shrunk photo is a JPEG data URL of at most this many characters (~1.5 MB). */
 export const MAX_PHOTO_CHARS = 2_000_000;
@@ -39,6 +47,8 @@ export const MAX_CART_LINES = 20;
 /** All amounts in naira (major units). -1 = not set yet. */
 export interface StorybookPricing {
   bookPrice: number;
+  /** The matching colouring book, per copy (base ₦10,000). */
+  colouringPrice: number;
   deliveryNigeria: number;
   deliveryInternational: number;
 }
@@ -54,16 +64,29 @@ export const canCharge = (p: StorybookPricing, zone: DeliveryZone) =>
   isPriceSet(zone === "nigeria" ? p.deliveryNigeria : p.deliveryInternational);
 
 export function cartTotals(
-  items: Pick<CartItem, "quantity">[],
+  items: Pick<CartItem, "quantity" | "colouring">[],
   p: StorybookPricing,
   zone: DeliveryZone,
 ) {
   const books = items.reduce((n, i) => n + i.quantity, 0);
   const subtotal = isPriceSet(p.bookPrice) ? books * p.bookPrice : 0;
+  const colouringBooks = items.reduce((n, i) => n + (i.colouring ? i.quantity : 0), 0);
+  const colouringSubtotal = isPriceSet(p.colouringPrice) ? colouringBooks * p.colouringPrice : 0;
   const fee = zone === "nigeria" ? p.deliveryNigeria : p.deliveryInternational;
   const delivery = books > 0 && isPriceSet(fee) ? fee : 0;
-  return { books, subtotal, delivery, total: subtotal + delivery };
+  return {
+    books,
+    subtotal,
+    colouringBooks,
+    colouringSubtotal,
+    delivery,
+    total: subtotal + colouringSubtotal + delivery,
+  };
 }
+
+/** A colouring book can only be charged for once its price is set. */
+export const canChargeColouring = (p: StorybookPricing) =>
+  isPriceSet(p.colouringPrice) && p.colouringPrice > 0;
 
 /** Nigeria's 36 states and the FCT, for the delivery address. */
 export const NIGERIAN_STATES = [
@@ -138,9 +161,14 @@ export type CheckoutDetails = yup.InferType<typeof checkoutSchema>;
 /** What the browser sends to start a payment. */
 export interface CheckoutRequest {
   customer: CheckoutDetails;
-  items: (Pick<CartItem, "bookId" | "title" | "quantity" | "child" | "inspiredBy" | "photo"> & {
+  items: (Pick<
+    CartItem,
+    "bookId" | "title" | "quantity" | "child" | "inspiredBy" | "photo" | "colouring"
+  > & {
     /** The book's AI cover, shrunk for the order email (JPEG data URL). */
     cover?: string;
+    /** There was an AI cover, but it didn't fit in the request (very large orders). */
+    coverOmitted?: boolean;
   })[];
 }
 
@@ -152,5 +180,5 @@ export interface PaidOrder {
   reference: string;
   email: string;
   total: number;
-  books: { title: string; child: string; quantity: number }[];
+  books: { title: string; child: string; quantity: number; colouring?: boolean }[];
 }

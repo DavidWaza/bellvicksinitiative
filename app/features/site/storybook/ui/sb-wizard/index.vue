@@ -200,7 +200,6 @@
                 <template v-if="step === 'email'">
                   Write my books <NIcon name="impact" weight="fill" />
                 </template>
-                <template v-else-if="step === 'about' && !hasAnswers">Skip</template>
                 <template v-else>Continue</template>
               </NButton>
               <p v-if="step === 'email'" class="mt-5 text-center text-sm text-base-550">
@@ -251,6 +250,7 @@ import {
   DEDICATION_MAX,
   EYE_COLOURS,
   GENDERS,
+  MIN_ANSWERS,
   NAME_MAX,
   type StepId,
 } from "../../domain/storybook-types";
@@ -340,7 +340,6 @@ const PILL =
 const photoUrl = ref<string | null>(null);
 watch(photoUrl, (url) => (draft.hasPhoto = Boolean(url)));
 
-const hasAnswers = computed(() => Object.values(draft.answers).some((a) => a?.trim()));
 
 const name = computed(() => draft.name.trim() || "your child");
 const copy = computed(() => {
@@ -356,7 +355,7 @@ const copy = computed(() => {
     },
     about: {
       title: `Tell us a bit about ${n}`,
-      lead: "Answer a few questions to make the story more personal. All optional.",
+      lead: `Answer at least ${MIN_ANSWERS} questions. We build ${n}'s stories from your answers.`,
     },
     photo: {
       title: `Make ${n} the star`,

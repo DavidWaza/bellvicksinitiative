@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
       `Please give between ₦${MIN_ONLINE_GIFT_NGN.toLocaleString("en-NG")} and ₦${MAX_ONLINE_GIFT_NGN.toLocaleString("en-NG")} online.`,
     );
 
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
+  const ip = clientIp(event);
   const hour = Math.floor(Date.now() / 3_600_000);
   if ((await kvIncr(`limit:donate:${ip}:${hour}`, 3600)) > 20)
     return apiFail("Too many attempts just now. Please try again in an hour, or contact us.");
@@ -72,7 +72,7 @@ export default defineEventHandler(async (event) => {
       currency: "NGN",
       reference,
       ...(plan ? { plan } : {}),
-      callback_url: `${getRequestURL(event).origin}/donate/complete`,
+      callback_url: `${siteOrigin(event)}/donate/complete`,
       metadata: {
         // Shown as columns on the transaction in the Paystack dashboard.
         custom_fields: [

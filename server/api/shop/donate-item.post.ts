@@ -67,7 +67,7 @@ export default defineEventHandler(async (event) => {
   }
   if (total > MAX_TOTAL) return apiFail("The files are too large together. Please use fewer or smaller photos.");
 
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
+  const ip = clientIp(event);
   if (!(await underFormLimit(ip)))
     return apiFail("You've sent several forms in a short time. Please try again in an hour.");
 

@@ -5,7 +5,7 @@ import type { SponsorshipForm } from "../domain/sponsorship-forms";
 /** The server's answer: the application's reference number (the paper form's "No."). */
 export type Submitted = { received: true; reference: string };
 
-export interface SponsorshipSubmission {
+interface SponsorshipSubmission {
   form: SponsorshipForm;
   data: Record<string, unknown>;
   /** Photos, by field name (passports, document copies). Shrunk before upload. */

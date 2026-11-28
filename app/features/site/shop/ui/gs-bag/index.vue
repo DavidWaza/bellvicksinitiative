@@ -80,12 +80,11 @@
                 <dd class="font-bold">{{ formatMoney(subtotal) }}</dd>
               </div>
             </dl>
-            <!-- No checkout yet: never fake a payment step. -->
-            <NButton size="lg" class="mt-6 w-full" disabled>
-              <NIcon name="privacy" /> Checkout coming soon
+            <NButton :to="ROUTES.shopCheckout" size="lg" class="mt-6 w-full">
+              <NIcon name="privacy" /> Checkout
             </NButton>
             <p class="mt-3 text-center text-xs text-base-550">
-              Secure online checkout is on its way. Your bag is saved in this browser.
+              Secure payment by Paystack. Your bag is saved in this browser.
             </p>
             <div class="mt-5 flex items-start gap-3 rounded-2xl bg-mint-100 p-4 text-sm">
               <NIcon name="heart" weight="fill" size="1.25rem" class="mt-0.5 text-coral-500" />

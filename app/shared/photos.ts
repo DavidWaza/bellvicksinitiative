@@ -155,6 +155,12 @@ export const STOCK_PHOTOS = {
     alt: "A city skyline with tall buildings under a bright sky",
     credit: unsplash("Chizon", "a-city-street-with-tall-buildings-in-the-background-LfRn3yxsrQo"),
   },
+  // Storybook photo tips ("Facing away" example).
+  childFacingAway: {
+    file: "/images/stock/child-facing-away.jpg",
+    alt: "A small boy in a denim jacket walking away from the camera",
+    credit: unsplash("Nathan Dumlao", "walking-boy-wearing-blue-denim-jacket-under-the-bridge-ReA35C-O5js"),
+  },
   // The Giving Shop: plain, unbranded product stand-ins until Bellvicks photographs its goods.
   shopTshirt: {
     file: "/images/stock/shop-tshirt.jpg",

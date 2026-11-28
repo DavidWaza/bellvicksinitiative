@@ -1,4 +1,4 @@
-import type { StoryBook } from "../../domain/storybook-types";
+import type { StoryBook } from "./storybook-types";
 
 /**
  * The story library the mock writer chooses from. Each theme says WHEN it fits (from the

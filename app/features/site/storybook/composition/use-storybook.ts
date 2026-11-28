@@ -1,10 +1,10 @@
 import { useStorybookMutationAdapter } from "../adapters/storybook-mutation-adapter";
 import useStorybookApp from "../application/use-storybook-app";
-import useStorybookServiceMockAdapter from "../infrastructure/services/storybook-service-mock-adapter";
+import useStorybookServiceAdapter from "../infrastructure/services/storybook-service-adapter";
 
-/** THE SWAP POINT is the service line below. */
+/** Composition root. THE SWAP POINT (e.g. a server-side story writer) is the service line below. */
 export default function useStorybook() {
-  const service = useStorybookServiceMockAdapter(); // ← swap for useStorybookServiceHttpAdapter()
+  const service = useStorybookServiceAdapter(); 
   return useStorybookApp({
     deps: {
       mutationPort: useStorybookMutationAdapter(service),

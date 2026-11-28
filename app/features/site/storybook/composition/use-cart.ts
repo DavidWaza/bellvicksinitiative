@@ -1,9 +1,15 @@
+import { downscaleToJpeg } from "~/utils/downscale-image";
 import type { CartItem, StorybookPricing } from "../domain/cart-types";
 import { MAX_CART_LINES, MAX_PHOTO_CHARS, MAX_QUANTITY } from "../domain/cart-types";
 
 const STORAGE_KEY = "bv-storybook-cart";
-/** AI covers are data URLs; keep only ones small enough for browser storage (~5 MB in total). */
+/**
+ * AI covers arrive as large data URLs (~0.5–1 MB). Each is shrunk to ~900px (~150–250 KB) before
+ * it's kept, so a full cart fits the browser's storage (~5 MB) and checkout stays well under
+ * Vercel's 4.5 MB request limit. Anything still bigger than this is not kept.
+ */
 const MAX_COVER_CHARS = 700_000;
+const SHRINK_ABOVE_CHARS = 300_000;
 
 let persisting = false;
 
@@ -20,6 +26,7 @@ export default function useCart() {
     v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? -1 : Number(v);
   const pricing: StorybookPricing = {
     bookPrice: amount(pub.storybookPriceNgn),
+    colouringPrice: amount(pub.storybookColouringPriceNgn),
     deliveryNigeria: amount(pub.storybookDeliveryNigeriaNgn),
     deliveryInternational: amount(pub.storybookDeliveryInternationalNgn),
   };
@@ -41,10 +48,20 @@ export default function useCart() {
         watch(
           items,
           (value) => {
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-            } catch {
-              /* storage full or blocked: the cart still works for this visit */
+            // Full cart first; if the browser's storage is full, keep the books without their
+            // covers, then without photos too, rather than saving nothing at all.
+            const attempts = [
+              value,
+              value.map((i) => ({ ...i, coverUrl: undefined })),
+              value.map((i) => ({ ...i, coverUrl: undefined, photo: undefined })),
+            ];
+            for (const attempt of attempts) {
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
+                return;
+              } catch {
+                /* storage full or blocked: try a lighter copy */
+              }
             }
           },
           { deep: true },
@@ -53,15 +70,28 @@ export default function useCart() {
     }
   });
 
-  const slimCover = (url?: string) => (url && url.length <= MAX_COVER_CHARS ? url : undefined);
+  /** Keeps the cover now (if it already fits), then swaps in a shrunk copy when ready. */
+  function keepCover(key: string, url?: string) {
+    const isImage = url?.startsWith("data:image/");
+    patch(key, { coverUrl: isImage && url!.length <= MAX_COVER_CHARS ? url : undefined });
+    if (!isImage || url!.length <= SHRINK_ABOVE_CHARS) return;
+    void fetch(url!)
+      .then((r) => r.blob())
+      .then((blob) => downscaleToJpeg(blob, 900, 0.82))
+      .then((small) => {
+        if (small && small.length <= MAX_COVER_CHARS) patch(key, { coverUrl: small });
+      })
+      .catch(() => undefined);
+  }
+  const patch = (key: string, change: Partial<CartItem>) =>
+    (items.value = items.value.map((i) => (i.key === key ? { ...i, ...change } : i)));
 
   function add(item: Omit<CartItem, "key" | "quantity">): string {
     const key = `${item.bookId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    if (items.value.length < MAX_CART_LINES)
-      items.value = [
-        ...items.value,
-        { ...item, coverUrl: slimCover(item.coverUrl), key, quantity: 1 },
-      ];
+    if (items.value.length < MAX_CART_LINES) {
+      items.value = [...items.value, { ...item, coverUrl: undefined, key, quantity: 1 }];
+      keepCover(key, item.coverUrl);
+    }
     return key;
   }
   const remove = (key: string) => (items.value = items.value.filter((i) => i.key !== key));
@@ -71,10 +101,7 @@ export default function useCart() {
         ? { ...i, quantity: Math.min(MAX_QUANTITY, Math.max(1, Math.round(quantity))) }
         : i,
     ));
-  const setCover = (key: string, coverUrl?: string) =>
-    (items.value = items.value.map((i) =>
-      i.key === key ? { ...i, coverUrl: slimCover(coverUrl) } : i,
-    ));
+  const setCover = (key: string, coverUrl?: string) => keepCover(key, coverUrl);
   /** The child's shrunk photo (utils/downscale-image), sent with the order at checkout. */
   const setPhoto = (key: string, photo: string | null) =>
     (items.value = items.value.map((i) =>
@@ -82,8 +109,23 @@ export default function useCart() {
         ? { ...i, photo: photo && photo.length <= MAX_PHOTO_CHARS ? photo : undefined }
         : i,
     ));
+  /** Add or remove the matching colouring book for one line. */
+  const setColouring = (key: string, colouring: boolean) =>
+    (items.value = items.value.map((i) => (i.key === key ? { ...i, colouring } : i)));
   const clear = () => (items.value = []);
   const count = computed(() => items.value.reduce((n, i) => n + i.quantity, 0));
 
-  return { items, ready, pricing, count, add, remove, setQuantity, setCover, setPhoto, clear };
+  return {
+    items,
+    ready,
+    pricing,
+    count,
+    add,
+    remove,
+    setQuantity,
+    setCover,
+    setPhoto,
+    setColouring,
+    clear,
+  };
 }

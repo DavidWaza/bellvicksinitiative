@@ -3,10 +3,11 @@ import { CAUSE_SLUGS, type CauseSlug } from "~/shared/site-routes";
 import { SUPPORTED_CURRENCIES, type Currency } from "~/utils/format-money";
 
 /**
- * Donations. Gifts in NAIRA are paid online through Paystack (one-off, or monthly as a Paystack
- * subscription), always confirmed by our server. Paystack can't charge other currencies on this
- * account yet, so a gift in USD, GBP, EUR or CAD is recorded as a PLEDGE and the team follows up
- * with how to pay. Never fake a payment step.
+ * Donations. ONE-OFF gifts in NAIRA are paid online through Paystack ("Give"), always confirmed
+ * by our server. MONTHLY gifts are PLEDGES ("Pledge"): recorded and emailed, and the team follows
+ * up (the server can still open a Paystack subscription, but the page doesn't use it). Paystack
+ * can't charge other currencies on this account yet, so gifts in USD, GBP, EUR or CAD are pledges
+ * too. Never fake a payment step.
  */
 export type DonationTarget = CauseSlug | "greatest-need";
 

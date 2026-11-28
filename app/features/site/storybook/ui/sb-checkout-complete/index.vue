@@ -32,7 +32,12 @@
           <p class="mt-2 text-sm text-base-550">Order reference: {{ order.reference }}</p>
           <NGiveBack class="mt-5" />
           <ul role="list" class="mt-6 flex flex-col gap-1 font-bold text-forest-900">
-            <li v-for="(b, i) in order.books" :key="i">{{ b.quantity }}× {{ b.title }}</li>
+            <li v-for="(b, i) in order.books" :key="i">
+              {{ b.quantity }}× {{ b.title
+              }}<span v-if="b.colouring" class="font-normal text-coral-700">
+                + colouring book</span
+              >
+            </li>
           </ul>
           <NButton :to="ROUTES.storybookCreate" variant="ghost" color="brand" class="mt-8"
             >Create another storybook</NButton

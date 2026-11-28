@@ -1,8 +1,8 @@
 import { mockLatency } from "~/shared/mock";
 import { okResponse } from "~/shared/response-helpers";
 import type { StorybookServicePort } from "../../ports/storybook.port";
-import { buildCoverPrompt } from "../mock/cover-prompts";
-import { writeStories } from "../mock/story-templates";
+import { buildCoverPrompt } from "../../domain/cover-prompts";
+import { writeStories } from "../../domain/story-templates";
 import { illustrateCoversHttp } from "./cover-illustrator-http";
 import { submitStorybookHttp } from "./storybook-submission-http";
 
@@ -10,11 +10,13 @@ import { submitStorybookHttp } from "./storybook-submission-http";
 const GENERATE_LATENCY_MS = 2400;
 
 /**
- * Stories come from the mock writer (no backend yet). Ordering is the cart + Paystack
- * checkout (composition/use-cart.ts, use-checkout.ts). Covers are REAL when AI covers are switched on: the site's own server draws them
- * with OpenAI (server/api/storybook/covers.post.ts). Otherwise the drawn stand-ins stay.
+ * The storybook service. Stories are written in the browser by the domain story writer
+ * (domain/story-templates.ts; the server re-writes them the same way to check them). The
+ * questionnaire email and the AI covers are REAL calls to our server
+ * (server/api/storybook/submission.post.ts, covers.post.ts); covers only when switched on,
+ * otherwise the drawn stand-ins stay. Ordering is the cart + Paystack (use-cart.ts, use-checkout.ts).
  */
-export default function useStorybookServiceMockAdapter(): StorybookServicePort {
+export default function useStorybookServiceAdapter(): StorybookServicePort {
   const aiCovers = useAiCovers();
   return {
     submitStorybook: (input, photo) => submitStorybookHttp(input, photo),

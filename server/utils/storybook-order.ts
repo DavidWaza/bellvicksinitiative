@@ -25,14 +25,23 @@ export interface PaystackTransaction {
   customer?: { email?: string };
   metadata?: {
     order?: {
-      totals?: { books: number; subtotal: number; delivery: number; total: number };
+      totals?: {
+        books: number;
+        subtotal: number;
+        colouringBooks?: number;
+        colouringSubtotal?: number;
+        delivery: number;
+        total: number;
+      };
       items?: {
         bookId?: string;
         title: string;
         quantity: number;
+        colouring?: boolean;
         inspiredBy?: string[];
         hasPhoto?: boolean;
         hasCover?: boolean;
+        coverOmitted?: boolean;
         child?: PaystackChild;
       }[];
       customer?: Record<string, string | undefined>;
@@ -66,24 +75,41 @@ type HeldPhoto = { child: string; content: string; ext: string };
 const DAY_SECONDS = 24 * 60 * 60;
 /** Stay well under the store's per-value limit (Upstash: 1 MB per request on the free plan). */
 const MAX_HELD_CHARS = 900_000;
+/** At most this many children's photos per order (MAX_CART_LINES allows 20 lines). */
+const MAX_HELD_PHOTOS = 20;
 
+/**
+ * One store entry PER PHOTO (plus a count), so an order with many children never passes the
+ * per-value limit; any single photo too large is left out (the email then says so).
+ */
 export async function holdOrderPhotos(reference: string, photos: HeldPhoto[]): Promise<void> {
-  const kept: HeldPhoto[] = [];
-  let size = 0;
-  for (const p of photos) {
-    if (size + p.content.length > MAX_HELD_CHARS) break;
-    kept.push(p);
-    size += p.content.length;
-  }
-  if (kept.length) await kvSet(`order:photos:${reference}`, JSON.stringify(kept), DAY_SECONDS);
+  const kept = photos.filter((p) => p.content.length <= MAX_HELD_CHARS).slice(0, MAX_HELD_PHOTOS);
+  if (!kept.length) return;
+  await Promise.all([
+    ...kept.map((p, n) => kvSet(`order:photo:${reference}:${n}`, JSON.stringify(p), DAY_SECONDS)),
+    kvSet(`order:photos:${reference}`, String(kept.length), DAY_SECONDS),
+  ]);
 }
 
 async function heldPhotos(reference: string): Promise<HeldPhoto[]> {
-  try {
-    return JSON.parse((await kvGet(`order:photos:${reference}`)) ?? "[]");
-  } catch {
-    return [];
-  }
+  const count = Math.min(Number((await kvGet(`order:photos:${reference}`).catch(() => null)) ?? 0), MAX_HELD_PHOTOS);
+  const photos = await Promise.all(
+    Array.from({ length: count }, (_, n) =>
+      kvGet(`order:photo:${reference}:${n}`)
+        .then((v) => (v ? (JSON.parse(v) as HeldPhoto) : null))
+        .catch(() => null),
+    ),
+  );
+  return photos.filter((p): p is HeldPhoto => p !== null);
+}
+
+/** Frees everything held for an order once its email has gone. */
+async function releaseHeld(reference: string, lines: number, photos: number) {
+  await Promise.all([
+    kvDel(`order:photos:${reference}`),
+    ...Array.from({ length: photos }, (_, n) => kvDel(`order:photo:${reference}:${n}`)),
+    ...Array.from({ length: lines }, (_, n) => kvDel(`order:cover:${reference}:${n}`)),
+  ]).catch(() => undefined); // they expire in a day anyway
 }
 
 /**
@@ -159,6 +185,7 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
         .map(([k, v]) => `    ${ANSWER_LABELS[k] ?? k}: ${v}`);
       return [
         `${n + 1}. ${i.title}  ×${i.quantity}`,
+        `    Colouring book: ${i.colouring ? `YES, ${i.quantity}× (matching this story)` : "no"}`,
         `    For: ${ch.name ?? "?"}, age ${ch.age ?? "?"}, ${ch.gender ?? "?"}, ${ch.eyeColour ?? "?"} eyes`,
         `    From (on the cover): ${ch.from ?? "?"}`,
         ch.dedication ? `    Dedication: ${ch.dedication.replace(/\n+/g, " / ")}` : "",
@@ -170,7 +197,9 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
             ? `attached (${covers[n]!.filename})`
             : i.hasCover
               ? "chosen, but not held any more (server restarted): ask the customer"
-              : "the drawn stand-in (no AI cover was made for this book)"
+              : i.coverOmitted
+                ? "an AI cover was made, but the order was too large to send it: ask the customer"
+                : "the drawn stand-in (no AI cover was made for this book)"
         }`,
       ]
         .filter(Boolean)
@@ -184,7 +213,7 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
   try {
     await sendSiteEmail({
       inbox: "storybook",
-      subject: `PAID storybook order ${tx.reference}: ${naira(tx.amount / 100)} (${t?.books ?? items.length} book${(t?.books ?? 0) === 1 ? "" : "s"})`,
+      subject: `PAID storybook order ${tx.reference}: ${naira(tx.amount / 100)} (${t?.books ?? items.length} book${(t?.books ?? 0) === 1 ? "" : "s"}${t?.colouringBooks ? ` + ${t.colouringBooks} colouring` : ""})`,
       title: "New paid storybook order",
       replyTo: c.email ?? tx.customer?.email,
       fields: [
@@ -193,6 +222,12 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
         [
           "Books",
           `${t?.books ?? "?"} × ${naira(t ? t.subtotal / Math.max(1, t.books) : 0)} = ${naira(t?.subtotal)}`,
+        ],
+        [
+          "Colouring books",
+          t?.colouringBooks
+            ? `${t.colouringBooks} × ${naira((t.colouringSubtotal ?? 0) / t.colouringBooks)} = ${naira(t.colouringSubtotal)}`
+            : "None",
         ],
         ["Delivery", t?.delivery === 0 ? "Free" : naira(t?.delivery)],
         ["Total paid", naira(tx.amount / 100)],
@@ -225,8 +260,7 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
         ...covers.filter((c) => c !== null),
       ],
     });
-    await kvDel(`order:photos:${tx.reference}`);
-    await Promise.all(items.map((_, n) => kvDel(`order:cover:${tx.reference}:${n}`)));
+    await releaseHeld(tx.reference, items.length, photos.length);
   } catch (e) {
     await kvDel(marker).catch(() => undefined); // let the next attempt (reload or webhook retry) try again
     // oxlint-disable-next-line no-console

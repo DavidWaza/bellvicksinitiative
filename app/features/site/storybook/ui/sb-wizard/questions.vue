@@ -28,6 +28,29 @@
       </button>
     </div>
 
+    <!-- How many are still needed (at least MIN_ANSWERS) -->
+    <p
+      role="status"
+      :class="
+        cn(
+          'flex items-center gap-2 text-sm font-bold',
+          answered.length >= MIN_ANSWERS ? 'text-forest-500' : 'text-coral-700',
+        )
+      "
+    >
+      <NIcon
+        :name="answered.length >= MIN_ANSWERS ? 'check' : 'info'"
+        :weight="answered.length >= MIN_ANSWERS ? 'fill' : 'regular'"
+      />
+      <template v-if="answered.length >= MIN_ANSWERS">
+        {{ answered.length }} answered. Add more for an even more personal story.
+      </template>
+      <template v-else>
+        {{ answered.length }} of {{ MIN_ANSWERS }} answered: {{ MIN_ANSWERS - answered.length }}
+        more to go
+      </template>
+    </p>
+
     <!-- Add another -->
     <button
       v-if="unanswered.length"
@@ -124,12 +147,13 @@
 <script setup lang="ts">
 import {
   ANSWER_MAX,
+  MIN_ANSWERS,
   questionText,
   STORY_QUESTIONS,
   type QuestionId,
 } from "../../domain/storybook-types";
 
-/** Optional Q&A. A native <dialog> lists the unanswered questions, then shows one to answer. */
+/** Q&A (at least MIN_ANSWERS answers). A native <dialog> lists the unanswered questions, then shows one to answer. */
 defineProps<{ name: string }>();
 const model = defineModel<Partial<Record<QuestionId, string>>>({ required: true });
 

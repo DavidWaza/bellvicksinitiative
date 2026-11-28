@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
     return apiFail("We couldn't find that payment.");
 
   // Stops anyone trying references one after another (each check is a call to Paystack).
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
+  const ip = clientIp(event);
   const hour = Math.floor(Date.now() / 3_600_000);
   if ((await kvIncr(`limit:verify:${ip}:${hour}`, 3600)) > 30)
     return apiFail("Too many checks just now. Please try again in an hour, or contact us.");
@@ -48,6 +48,7 @@ export default defineEventHandler(async (event) => {
       title: i.title,
       child: i.child?.name ?? "",
       quantity: i.quantity,
+      colouring: i.colouring === true,
     })),
   };
   return { status: true as const, message: "", data: paid };

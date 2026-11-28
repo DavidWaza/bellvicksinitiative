@@ -62,7 +62,6 @@
             <NButton :to="ROUTES.shopDonateItem" color="light" size="lg">
               <NIcon name="gift" weight="duotone" /> Donate an item
             </NButton>
-            <p class="text-sm text-mint-100">Items must be in resellable condition.</p>
           </div>
         </div>
 

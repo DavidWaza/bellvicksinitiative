@@ -6,6 +6,7 @@ import {
 } from "../../../app/features/site/storybook/domain/storybook-types";
 import {
   canCharge,
+  canChargeColouring,
   cartTotals,
   checkoutSchema,
   MAX_CART_LINES,
@@ -30,6 +31,11 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
   if (!config.paystackSecretKey)
     return apiFail("Online payment isn't switched on yet. Please contact us to order.");
+
+  // Each attempt calls Paystack and holds photos in the shared store for a day: limit them.
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if ((await kvIncr(`limit:sbcheckout:${clientIp(event)}:${hour}`, 3600)) > 20)
+    return apiFail("Too many attempts just now. Please try again in an hour, or contact us.");
 
   const body = await readBody<CheckoutRequest>(event).catch(() => null);
   let customer;
@@ -60,11 +66,17 @@ export default defineEventHandler(async (event) => {
   const pricing = storybookPricing();
   if (!canCharge(pricing, customer.zone))
     return apiFail("Prices for this delivery option aren't set yet. Please contact us to order.");
-  const totals = cartTotals(items, pricing, customer.zone);
+  if (items.some((i) => i.colouring) && !canChargeColouring(pricing))
+    return apiFail("Colouring books can't be ordered just yet. Please untick them, or contact us.");
+  const totals = cartTotals(
+    items.map((i) => ({ quantity: i.quantity, colouring: i.colouring === true })),
+    pricing,
+    customer.zone,
+  );
 
   const reference =
     `BVSB-${Date.now().toString(36)}-${randomBytes(8).toString("hex")}`.toUpperCase(); // 64 random bits: not guessable
-  const origin = getRequestURL(event).origin;
+  const origin = siteOrigin(event);
   const clip = (s: unknown, max: number) => String(s ?? "").slice(0, max);
 
   // Each child's shrunk photo (from the cart), held for the order email; Paystack metadata is too
@@ -109,7 +121,12 @@ export default defineEventHandler(async (event) => {
           {
             display_name: "Books",
             variable_name: "books",
-            value: items.map((i) => `${i.quantity}× ${clip(i.title, 120)}`).join("; "),
+            value: items
+              .map(
+                (i) =>
+                  `${i.quantity}× ${clip(i.title, 120)}${i.colouring === true ? " + colouring book" : ""}`,
+              )
+              .join("; "),
           },
           {
             display_name: "Deliver to",
@@ -133,11 +150,13 @@ export default defineEventHandler(async (event) => {
             bookId: clip(i.bookId, 40),
             title: clip(i.title, 120),
             quantity: i.quantity,
+            colouring: i.colouring === true,
             inspiredBy: (Array.isArray(i.inspiredBy) ? i.inspiredBy : [])
               .slice(0, 6)
               .map((s) => clip(s, 80)),
             hasPhoto: hasPhoto[n],
             hasCover: Boolean(covers[n]),
+            coverOmitted: !covers[n] && i.coverOmitted === true,
             child: {
               name: clip(i.child.name, NAME_MAX),
               age: i.child.age,

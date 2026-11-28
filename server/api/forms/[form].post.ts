@@ -187,7 +187,7 @@ export default defineEventHandler(async (event) => {
     return apiFail(e instanceof Error ? e.message : "Please check the form.");
   }
 
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
+  const ip = clientIp(event);
   if (!(await underFormLimit(ip)))
     return apiFail("You've sent several forms in a short time. Please try again in an hour.");
 

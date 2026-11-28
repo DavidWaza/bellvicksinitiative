@@ -44,6 +44,38 @@
                 <p class="text-sm text-base-550">
                   For {{ item.child.name }}, age {{ item.child.age }} · from {{ item.child.from }}
                 </p>
+                <!-- Optional add-on: the matching colouring book -->
+                <label
+                  v-if="colouringOn"
+                  :class="
+                    cn(
+                      'mt-1 flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors',
+                      item.colouring
+                        ? 'border-coral-500 bg-coral-50'
+                        : 'border-dashed border-base-150 hover:border-coral-500',
+                    )
+                  "
+                >
+                  <input
+                    type="checkbox"
+                    :checked="item.colouring === true"
+                    class="mt-0.5 size-5 shrink-0 cursor-pointer accent-coral-600"
+                    @change="
+                      setColouring(item.key, ($event.target as HTMLInputElement).checked)
+                    "
+                  />
+                  <span class="min-w-0 text-sm">
+                    <span class="flex flex-wrap items-center gap-x-2 font-bold text-base-900">
+                      <NIcon name="stationery" weight="duotone" class="text-coral-700" />
+                      Add the matching colouring book
+                      <span class="text-coral-700"
+                        >+{{ formatMoney(pricing.colouringPrice)
+                        }}{{ item.quantity > 1 ? " each" : "" }}</span
+                      >
+                    </span>
+                    <span class="mt-0.5 block text-base-600">{{ COLOURING_BOOK.blurb }}</span>
+                  </span>
+                </label>
                 <div class="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
                   <div class="flex items-center gap-2">
                     <label :for="`qty-${item.key}`" class="text-sm font-bold text-base-600"
@@ -62,7 +94,7 @@
                   </div>
                   <div class="flex items-center gap-3">
                     <span v-if="priced" class="font-bold text-base-900">{{
-                      formatMoney(pricing.bookPrice * item.quantity)
+                      formatMoney(lineTotal(item))
                     }}</span>
                     <button
                       type="button"
@@ -91,6 +123,14 @@
                 <dt>{{ count }} {{ count === 1 ? "book" : "books" }}</dt>
                 <dd class="font-bold text-base-900">
                   {{ priced ? formatMoney(pricing.bookPrice * count) : "Price coming soon" }}
+                </dd>
+              </div>
+              <div v-if="colouringCount" class="flex justify-between gap-4">
+                <dt>
+                  {{ colouringCount }} colouring {{ colouringCount === 1 ? "book" : "books" }}
+                </dt>
+                <dd class="font-bold text-base-900">
+                  {{ formatMoney(pricing.colouringPrice * colouringCount) }}
                 </dd>
               </div>
               <div class="flex justify-between gap-4 text-sm">
@@ -127,8 +167,20 @@
 <script setup lang="ts">
 import { ROUTES } from "~/shared/site-routes";
 import { formatMoney } from "~/utils/format-money";
-import { MAX_QUANTITY } from "../../domain/cart-types";
+import {
+  canChargeColouring,
+  COLOURING_BOOK,
+  MAX_QUANTITY,
+  type CartItem,
+} from "../../domain/cart-types";
 
-const { items, ready, pricing, count, remove, setQuantity } = useCart();
+const { items, ready, pricing, count, remove, setQuantity, setColouring } = useCart();
 const priced = computed(() => pricing.bookPrice > 0);
+/** The colouring book is offered once its price is set (base ₦10,000). */
+const colouringOn = computed(() => canChargeColouring(pricing));
+const colouringCount = computed(() =>
+  items.value.reduce((n, i) => n + (i.colouring ? i.quantity : 0), 0),
+);
+const lineTotal = (i: CartItem) =>
+  pricing.bookPrice * i.quantity + (i.colouring ? pricing.colouringPrice * i.quantity : 0);
 </script>

@@ -65,6 +65,11 @@ export const STORY_QUESTIONS: StoryQuestion[] = [
   },
 ];
 
+/** Questions a parent must answer before continuing: the stories are built from them. */
+export const MIN_ANSWERS = 3;
+export const answeredCount = (answers: StoryDraft["answers"]) =>
+  Object.values(answers).filter((a) => a?.trim()).length;
+
 export const questionText = (q: StoryQuestion, name: string) =>
   q.prompt.replaceAll("{name}", name || "your child");
 
@@ -125,7 +130,7 @@ export const emailSchema = yup
 
 const isEmail = (v: string) => emailSchema.isValidSync(v);
 
-/** Whether the customer may leave a step. `about` is optional (its button reads "Skip"). */
+/** Whether the customer may leave a step. `about` needs at least MIN_ANSWERS answers. */
 export function canLeaveStep(step: StepId, d: StoryDraft): boolean {
   switch (step) {
     case "name":
@@ -133,7 +138,7 @@ export function canLeaveStep(step: StepId, d: StoryDraft): boolean {
     case "basics":
       return d.age >= AGE_MIN && d.age <= AGE_MAX;
     case "about":
-      return true;
+      return answeredCount(d.answers) >= MIN_ANSWERS;
     case "photo":
       return d.hasPhoto && d.guardianConsent;
     case "from":
@@ -167,4 +172,64 @@ export interface StoryBook {
   coverPrompt: string;
   /** The AI-illustrated cover, once generated. Until then the drawn stand-in cover shows. */
   coverUrl?: string;
+}
+
+/** Longest "from" line that fits the cover. */
+export const FROM_MAX = 40;
+
+/**
+ * Checks a questionnaire that arrived from the browser (server side) and returns a clean copy,
+ * or null. One definition for every endpoint: same limits as the wizard, guardian consent
+ * required, at least MIN_ANSWERS answers. `requireEmail` for the steps that send email.
+ */
+export function parseStoryDraft(
+  raw: unknown,
+  { requireEmail }: { requireEmail: boolean },
+): Omit<StoryDraft, "hasPhoto"> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const d = raw as Record<string, unknown>;
+  // Single-line text: trimmed, no control characters, within its limit ("" when invalid).
+  const line = (v: unknown, max: number) => {
+    // oxlint-disable-next-line no-control-regex -- stripping control characters on purpose
+    const s = typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim() : "";
+    return s.length <= max ? s : "";
+  };
+  const name = line(d.name, NAME_MAX);
+  const from = line(d.from, FROM_MAX);
+  const email = line(d.email, 254);
+  const dedication =
+    typeof d.dedication === "string" && d.dedication.trim().length <= DEDICATION_MAX
+      ? d.dedication.trim()
+      : "";
+  const age = Number(d.age);
+  const eye = EYE_COLOURS.find((e) => e.value === d.eyeColour)?.value;
+  const answersIn = (d.answers ?? {}) as Record<string, unknown>;
+  const answers: StoryDraft["answers"] = {};
+  for (const q of STORY_QUESTIONS) {
+    const a = line(answersIn[q.id], ANSWER_MAX);
+    if (a) answers[q.id] = a;
+  }
+  const ok =
+    name &&
+    from &&
+    (d.gender === "girl" || d.gender === "boy") &&
+    Number.isInteger(age) &&
+    age >= AGE_MIN &&
+    age <= AGE_MAX &&
+    eye &&
+    d.guardianConsent === true &&
+    answeredCount(answers) >= MIN_ANSWERS &&
+    (!requireEmail || emailSchema.isValidSync(email));
+  if (!ok) return null;
+  return {
+    name,
+    from,
+    email: requireEmail ? email : "",
+    dedication,
+    gender: d.gender as StoryDraft["gender"],
+    age,
+    eyeColour: eye,
+    guardianConsent: true,
+    answers,
+  };
 }

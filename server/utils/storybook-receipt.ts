@@ -37,7 +37,7 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
       (i) => `<tr>
         <td style="padding:10px 0;border-bottom:1px solid #ece3d6;font-size:15px">
           <strong style="color:#0f3526">${e(i.title)}</strong><br>
-          <span style="color:#625a4c;font-size:13px">For ${e(i.child?.name ?? "")}${i.child?.from ? `, from ${e(i.child.from)}` : ""}</span>
+          <span style="color:#625a4c;font-size:13px">For ${e(i.child?.name ?? "")}${i.child?.from ? `, from ${e(i.child.from)}` : ""}</span>${i.colouring ? `<br><span style="color:#0f3526;font-size:13px">+ matching colouring book</span>` : ""}
         </td>
         <td style="padding:10px 0;border-bottom:1px solid #ece3d6;font-size:15px;text-align:right;white-space:nowrap">× ${i.quantity}</td>
       </tr>`,
@@ -59,6 +59,7 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
     <table role="presentation" style="width:100%;border-collapse:collapse">${rows}</table>
     <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;color:#4b4439">
       <tr><td style="padding:3px 0">Books</td><td style="padding:3px 0;text-align:right">${naira(t?.subtotal)}</td></tr>
+      ${t?.colouringBooks ? `<tr><td style="padding:3px 0">Colouring books</td><td style="padding:3px 0;text-align:right">${naira(t.colouringSubtotal)}</td></tr>` : ""}
       <tr><td style="padding:3px 0">Delivery</td><td style="padding:3px 0;text-align:right">${t?.delivery === 0 ? "Free" : naira(t?.delivery)}</td></tr>
       <tr><td style="padding:8px 0 0;font-size:16px;font-weight:bold;color:#1d1a15">Total paid</td><td style="padding:8px 0 0;text-align:right;font-size:16px;font-weight:bold;color:#1d1a15">${naira(tx.amount / 100)}</td></tr>
     </table>
@@ -78,9 +79,13 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
     `We're now making your books. Your order will arrive within ${days} days.`,
     "",
     "Your order:",
-    ...items.map((i) => `- ${i.title} (for ${i.child?.name ?? ""}) × ${i.quantity}`),
+    ...items.map(
+      (i) =>
+        `- ${i.title} (for ${i.child?.name ?? ""}) × ${i.quantity}${i.colouring ? " + matching colouring book" : ""}`,
+    ),
     "",
     `Books: ${naira(t?.subtotal)}`,
+    ...(t?.colouringBooks ? [`Colouring books: ${naira(t.colouringSubtotal)}`] : []),
     `Delivery: ${t?.delivery === 0 ? "Free" : naira(t?.delivery)}`,
     `Total paid: ${naira(tx.amount / 100)}`,
     "",
@@ -97,7 +102,8 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
       subject: `Payment successful: your Bellvicks storybook order (${tx.reference})`,
       html,
       text,
-      replyTo: String(config.storybookEmail || "") || undefined,
+      // Replies reach the storybook team (or the main inbox if that isn't set).
+      replyTo: String(config.storybookEmail || config.contactEmail || "") || undefined,
     });
   } catch (err) {
     await kvDel(marker).catch(() => undefined); // let a reload or the webhook try again

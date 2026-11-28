@@ -1,21 +1,16 @@
-import { writeStories } from "../../../app/features/site/storybook/infrastructure/mock/story-templates";
+import { writeStories } from "../../../app/features/site/storybook/domain/story-templates";
 import {
-  AGE_MAX,
-  AGE_MIN,
-  EYE_COLOURS,
-  NAME_MAX,
+  parseStoryDraft,
   STORY_QUESTIONS,
-  emailSchema,
-  type StoryDraft,
 } from "../../../app/features/site/storybook/domain/storybook-types";
 
 /**
  * POST /api/storybook/submission — emails a finished storybook questionnaire to the STORYBOOK
  * inbox (NUXT_STORYBOOK_EMAIL), with the child's photo attached so the team can illustrate and
  * print the books. Sent when the parent reaches "stories are ready", with guardian consent.
- * multipart/form-data: `draft` (JSON) + optional `photo` (JPG/PNG/WebP, ≤10 MB).
+ * multipart/form-data: `draft` (JSON, checked by the shared parseStoryDraft) + optional `photo`
+ * (JPG/PNG/WebP; the browser shrinks it first).
  */
-const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -24,51 +19,22 @@ const EXT: Record<string, string> = {
 /** Vercel functions accept at most 4.5 MB per request; the browser shrinks photos first. */
 const MAX_BYTES = 4 * 1024 * 1024;
 
-type Draft = Omit<StoryDraft, "hasPhoto">;
-
-function parse(raw: string | undefined): Draft | null {
-  try {
-    const d = JSON.parse(raw ?? "");
-    const text = (v: unknown, max: number) =>
-      typeof v === "string" && v.trim() && v.length <= max ? v.trim() : "";
-    const draft: Draft = {
-      name: text(d.name, NAME_MAX),
-      from: text(d.from, 40),
-      email: text(d.email, 254),
-      dedication: text(d.dedication, 150),
-      gender: d.gender === "boy" ? "boy" : "girl",
-      age: Number(d.age),
-      eyeColour: EYE_COLOURS.some((e) => e.value === d.eyeColour) ? d.eyeColour : "brown",
-      guardianConsent: d.guardianConsent === true,
-      answers: {},
-    };
-    for (const key of ["activities", "funny", "food", "place", "other"] as const) {
-      const a = text(d.answers?.[key], 200);
-      if (a) draft.answers[key] = a;
-    }
-    const ok =
-      draft.name &&
-      draft.from &&
-      emailSchema.isValidSync(draft.email) &&
-      Number.isInteger(draft.age) &&
-      draft.age >= AGE_MIN &&
-      draft.age <= AGE_MAX &&
-      draft.guardianConsent;
-    return ok ? draft : null;
-  } catch {
-    return null;
-  }
-}
-
 export default defineEventHandler(async (event) => {
+  // Cheap check first: a visitor over the form limit is turned away before any parsing.
+  if (!(await underFormLimit(clientIp(event))))
+    return apiFail("Too many submissions. Please try again later.");
+
   const parts = await readMultipartFormData(event);
-  const draft = parse(parts?.find((p) => p.name === "draft")?.data.toString("utf8"));
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(parts?.find((p) => p.name === "draft")?.data.toString("utf8") ?? "");
+  } catch {
+    /* handled below */
+  }
+  const draft = parseStoryDraft(raw, { requireEmail: true });
   if (!draft) return apiFail("Some details were missing.");
   const photo = parts?.find((p) => p.name === "photo" && p.data?.length);
-  const photoOk = photo?.type && ALLOWED.has(photo.type) && photo.data.length <= MAX_BYTES;
-
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? "unknown";
-  if (!(await underFormLimit(ip))) return apiFail("Too many submissions. Please try again later.");
+  const photoOk = Boolean(photo?.type && EXT[photo.type] && photo.data.length <= MAX_BYTES);
 
   // Re-written here from the answers, so the email lists exactly the stories the parent saw.
   const books = writeStories(draft);

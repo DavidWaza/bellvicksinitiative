@@ -26,13 +26,17 @@
         proof you upload.
       </li>
       <li>
+        <strong>Giving Shop orders:</strong> your name, email, phone, the items you buy, any message
+        with a gift for a child, and a delivery address for items sent to you.
+      </li>
+      <li>
         <strong>Storybook orders:</strong> your name, email, phone and delivery address, and the
         details of each book (the child's first name, age, the answers you gave, the "from" name and
         dedication).
       </li>
     </ul>
     <p>
-      <strong>Storybook and donation payments are handled by Paystack.</strong> You pay on
+      <strong>Storybook, donation and Giving Shop payments are handled by Paystack.</strong> You pay on
       Paystack's secure page; we never see or store your card or bank details. Paystack also
       receives your order or gift details so we can process it. Your cart is kept in your own browser until you check out. We do not
       use analytics or advertising cookies.

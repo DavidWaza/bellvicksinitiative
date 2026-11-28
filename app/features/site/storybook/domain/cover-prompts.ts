@@ -1,11 +1,11 @@
-import type { StoryBook, StoryDraft } from "../../domain/storybook-types";
+import type { StoryBook, StoryDraft } from "./storybook-types";
 
 /**
  * The image prompt for one personalised cover, in the style of the approved samples
  * (public/images/storybook/*, made in Flick with gpt-image-2.5, 3:4, high quality, 1K).
  * The scene comes from the story theme the answers chose (story-themes.ts).
  * The illustration service sends this with the child's photo as a reference image, so the
- * character keeps their likeness. Kept beside the mock so the real backend can reuse it verbatim.
+ * character keeps their likeness. Pure domain logic: the browser and the server (covers.post.ts) build the same prompt.
  */
 export function buildCoverPrompt(
   d: Omit<StoryDraft, "hasPhoto">,

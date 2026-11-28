@@ -1,4 +1,4 @@
-import { pronouns, type StoryBook, type StoryDraft } from "../../domain/storybook-types";
+import { pronouns, type StoryBook, type StoryDraft } from "./storybook-types";
 import { THEMES, type StoryContext } from "./story-themes";
 
 /**

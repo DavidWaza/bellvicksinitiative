@@ -103,6 +103,8 @@ export default defineNuxtConfig({
     mentorEmail: "",
     partnerEmail: "",
     donationsEmail: "",
+    /** Giving Shop orders. Empty = falls back to donationsEmail, then contactEmail. */
+    shopEmail: "",
     contactEmail: "",
     emailFrom: "Bellvicks Initiative website <website@bellvicksinitiative.org>",
     public: {
@@ -111,10 +113,18 @@ export default defineNuxtConfig({
       // Storybook prices in naira. -1 = not set yet (checkout shows "price coming soon").
       // 0 delivery = free delivery. Read at build time too: rebuild after changing.
       storybookPriceNgn: -1,
+      /** The optional matching colouring book, per copy. Base price ₦10,000. */
+      storybookColouringPriceNgn: 10000,
       storybookDeliveryNigeriaNgn: -1,
       storybookDeliveryInternationalNgn: -1,
       /** "Your order will arrive within N days" (receipt email + confirmation page). */
       storybookDeliveryDays: 10,
+      // The Giving Shop (see features/site/shop/domain/shop-checkout.ts). "For yourself"
+      // products are sample content: they can only be paid for once real products are loaded
+      // and NUXT_PUBLIC_SHOP_PRODUCTS_LIVE=1. Gifts for a child can always be paid for.
+      shopProductsLive: process.env.NUXT_PUBLIC_SHOP_PRODUCTS_LIVE === "1",
+      /** Delivery fee in Nigeria for "For yourself" orders. 0 = free, -1 = not set yet. */
+      shopDeliveryNgn: -1,
       siteUrl: SITE_URL,
       // Set once a real 1200×630 social image exists, e.g. "/images/og/default.jpg".
       ogImage: process.env.NUXT_PUBLIC_OG_IMAGE ?? "/brand/og-image.png",

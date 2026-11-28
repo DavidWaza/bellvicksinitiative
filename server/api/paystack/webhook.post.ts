@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { DonationTransaction } from "../../utils/donation";
+import type { ShopTransaction } from "../../utils/shop-order";
 
 /**
  * POST /api/paystack/webhook — Paystack calls this the moment a payment succeeds, even if the
@@ -8,7 +9,7 @@ import type { DonationTransaction } from "../../utils/donation";
  *
  * Every request is checked against Paystack's signature (HMAC-SHA512 of the raw body with the
  * secret key), and the payment is re-verified with Paystack before any email is sent. Handles
- * storybook orders (BVSB-) and Donate-page gifts (BVDN-).
+ * storybook orders (BVSB-), Donate-page gifts (BVDN-) and Giving Shop orders (BVSH-).
  */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event);
@@ -52,6 +53,14 @@ export default defineEventHandler(async (event) => {
         `/transaction/verify/${encodeURIComponent(reference)}`,
       )
         .then((res) => (isGenuineDonation(res?.data) ? handlePaidDonation(res.data) : undefined))
+        .catch(() => undefined),
+    );
+  }
+  // Giving Shop orders (BVSH-).
+  if (body.event === "charge.success" && reference.startsWith(SHOP_REF_PREFIX)) {
+    event.waitUntil(
+      paystackApi<{ data?: ShopTransaction }>(`/transaction/verify/${encodeURIComponent(reference)}`)
+        .then((res) => (isGenuineShopOrder(res?.data) ? handlePaidShopOrder(res.data) : undefined))
         .catch(() => undefined),
     );
   }

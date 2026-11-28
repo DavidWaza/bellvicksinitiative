@@ -7,6 +7,7 @@ export function storybookPricing(): StorybookPricing {
     v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? -1 : Number(v);
   return {
     bookPrice: n(pub.storybookPriceNgn),
+    colouringPrice: n(pub.storybookColouringPriceNgn),
     deliveryNigeria: n(pub.storybookDeliveryNigeriaNgn),
     deliveryInternational: n(pub.storybookDeliveryInternationalNgn),
   };

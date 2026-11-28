@@ -22,14 +22,28 @@ async function coverForOrder(cover?: string): Promise<string | undefined> {
  * (server/api/storybook/checkout.post.ts and checkout/verify.get.ts). Needs the Node server;
  * a static-only upload can show the cart but can't take payment.
  */
+/**
+ * Photos + covers must stay well under Vercel's 4.5 MB request limit. Photos come first (the
+ * printer needs them); covers fill what's left, and any that don't fit are marked `coverOmitted`
+ * so the order email says to ask the customer, instead of failing the whole payment.
+ */
+const PAYLOAD_BUDGET_CHARS = 3_400_000;
+
 export default function useCheckoutHttpAdapter(): CheckoutServicePort {
   return {
     startPayment: async (req) => {
+      const shrunk = await Promise.all(req.items.map((i) => coverForOrder(i.cover)));
+      let used = req.items.reduce((n, i) => n + (i.photo?.length ?? 0), 0);
       const body: CheckoutRequest = {
         ...req,
-        items: await Promise.all(
-          req.items.map(async (i) => ({ ...i, cover: await coverForOrder(i.cover) })),
-        ),
+        items: req.items.map((i, n) => {
+          const cover = shrunk[n];
+          if (!cover) return { ...i, cover: undefined };
+          if (used + cover.length > PAYLOAD_BUDGET_CHARS)
+            return { ...i, cover: undefined, coverOmitted: true };
+          used += cover.length;
+          return { ...i, cover };
+        }),
       };
       return $fetch("/api/storybook/checkout", { method: "POST", body, timeout: 30_000 });
     },

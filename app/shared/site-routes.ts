@@ -35,6 +35,8 @@ export const ROUTES = {
   shopBag: "/shop/bag",
   shopGive: "/shop/give-to-a-child",
   shopDonateItem: "/shop/donate-an-item",
+  shopCheckout: "/shop/checkout",
+  shopCheckoutComplete: "/shop/checkout/complete",
   privacy: "/privacy-policy",
   terms: "/terms",
   credits: "/credits",
@@ -64,7 +66,7 @@ export const CAUSE_SLUGS = [
 export type CauseSlug = (typeof CAUSE_SLUGS)[number];
 
 /** The Giving Shop's product pages. Kept in step with features/site/shop/domain/shop-products.ts. */
-export const PRODUCT_SLUGS = [
+const PRODUCT_SLUGS = [
   "give-hope-tshirt",
   "bellvicks-tote",
   "kindness-hoodie",
@@ -86,6 +88,8 @@ export const NOINDEX_PATHS: string[] = [
   ROUTES.checkoutComplete,
   ROUTES.donateComplete,
   ROUTES.shopBag,
+  ROUTES.shopCheckout,
+  ROUTES.shopCheckoutComplete,
   ROUTES.storybookQr,
   ROUTES.donateQr,
 ];

@@ -5,14 +5,23 @@
  *   - NUXT_VOLUNTEER_EMAIL: volunteer applications (and homepage sign-ups choosing "Volunteer")
  *   - NUXT_MENTOR_EMAIL:    mentor applications (and sign-ups choosing "Become a mentor")
  *   - NUXT_PARTNER_EMAIL:   partnership enquiries (and sign-ups choosing "Partner with us")
- *   - NUXT_DONATIONS_EMAIL: donation pledges and Back to School sponsor applications
+ *   - NUXT_DONATIONS_EMAIL: donations (pledges, paid gifts), Giving Shop item donations and
+ *                           Back to School sponsor applications
+ *   - NUXT_SHOP_EMAIL:      Giving Shop orders (falls back to NUXT_DONATIONS_EMAIL)
  *   - NUXT_CONTACT_EMAIL:   everything else (contact, newsletter, Back to School recipient
  *                           applications, "Not sure yet" sign-ups), and the fallback for any
  *                           of the inboxes above that isn't set
  * Off until NUXT_RESEND_API_KEY is set.
  */
 
-export type Inbox = "storybook" | "volunteer" | "mentor" | "partner" | "donations" | "contact";
+export type Inbox =
+  | "storybook"
+  | "volunteer"
+  | "mentor"
+  | "partner"
+  | "donations"
+  | "shop"
+  | "contact";
 
 export interface EmailAttachment {
   filename: string;
@@ -43,6 +52,24 @@ const escape = (s: string) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
+
+/**
+ * Header hygiene for everything we send. Visitors type parts of the subject (names) and the
+ * reply-to address, so: one line only, no control characters, sensible lengths, and a reply-to
+ * that is a plain email address or nothing.
+ */
+const oneLine = (s: string, max: number) =>
+  // oxlint-disable-next-line no-control-regex -- stripping control characters on purpose
+  s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const safeReplyTo = (s?: string) => {
+  const v = (s ?? "").trim();
+  return v.length <= 254 && /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[^\s@<>",;:]+$/.test(v) ? v : undefined;
+};
+const safeAttachments = (list?: EmailAttachment[]) =>
+  list?.map((a) => ({
+    ...a,
+    filename: oneLine(a.filename, 120).replace(/[\\/:*?"<>|]+/g, "-") || "attachment",
+  }));
 
 function render(email: SiteEmail) {
   const rows = email.fields.filter(
@@ -83,23 +110,26 @@ export async function sendSiteEmail(email: SiteEmail): Promise<void> {
     mentor: config.mentorEmail,
     partner: config.partnerEmail,
     donations: config.donationsEmail,
+    shop: config.shopEmail || config.donationsEmail,
     contact: config.contactEmail,
   };
   const to = String(INBOXES[email.inbox] || config.contactEmail || "");
   if (!config.resendApiKey || !to) throw new Error("Email isn't set up");
 
   const { html, text } = render(email);
+  const replyTo = safeReplyTo(email.replyTo);
+  const attachments = safeAttachments(email.attachments);
   await $fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${config.resendApiKey}` },
     body: {
       from: config.emailFrom,
       to: [to],
-      subject: email.subject,
+      subject: oneLine(email.subject, 250),
       html,
       text,
-      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
-      ...(email.attachments?.length ? { attachments: email.attachments } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(attachments?.length ? { attachments } : {}),
     },
     timeout: 30_000,
   });
@@ -117,17 +147,19 @@ export async function sendCustomerEmail(email: {
   replyTo?: string;
 }): Promise<void> {
   const config = useRuntimeConfig();
-  if (!config.resendApiKey) throw new Error("Email isn't set up");
+  const to = safeReplyTo(email.to); // same check: a plain email address
+  if (!config.resendApiKey || !to) throw new Error("Email isn't set up, or no valid address");
+  const replyTo = safeReplyTo(email.replyTo);
   await $fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${config.resendApiKey}` },
     body: {
       from: config.emailFrom,
-      to: [email.to],
-      subject: email.subject,
+      to: [to],
+      subject: oneLine(email.subject, 250),
       html: email.html,
       text: email.text,
-      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
     },
     timeout: 30_000,
   });

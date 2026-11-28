@@ -201,7 +201,12 @@
             </h2>
             <ul role="list" class="mt-4 flex flex-col gap-2 border-b border-base-150 pb-4 text-sm">
               <li v-for="item in items" :key="item.key" class="flex justify-between gap-3">
-                <span class="text-base-600">{{ item.quantity }}× {{ item.title }}</span>
+                <span class="text-base-600"
+                  >{{ item.quantity }}× {{ item.title
+                  }}<span v-if="item.colouring" class="block text-xs text-coral-700"
+                    >+ matching colouring book</span
+                  ></span
+                >
               </li>
             </ul>
             <dl class="mt-4 flex flex-col gap-2 text-base-600">
@@ -210,6 +215,10 @@
                 <dd class="font-bold text-base-900">
                   {{ money(totals.subtotal, pricing.bookPrice) }}
                 </dd>
+              </div>
+              <div v-if="totals.colouringBooks" class="flex justify-between gap-4">
+                <dt>Colouring {{ totals.colouringBooks === 1 ? "book" : "books" }}</dt>
+                <dd class="font-bold text-base-900">{{ formatMoney(totals.colouringSubtotal) }}</dd>
               </div>
               <div class="flex justify-between gap-4">
                 <dt>Delivery</dt>

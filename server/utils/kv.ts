@@ -27,6 +27,11 @@ async function redis<T>(...command: (string | number)[]): Promise<T> {
 
 // In-memory fallback (one process only: fine for `npm run dev` and local testing).
 const memory = new Map<string, { value: string; expires: number }>();
+/** Expired entries are only dropped when read; sweep now and then so a long run can't grow. */
+function memSet(key: string, value: string, expires: number) {
+  if (memory.size > 5_000) for (const [k, v] of memory) if (v.expires < Date.now()) memory.delete(k);
+  memory.set(key, { value, expires });
+}
 function memGet(key: string) {
   const hit = memory.get(key);
   if (hit && hit.expires < Date.now()) memory.delete(key);
@@ -42,7 +47,7 @@ export async function kvGet(key: string): Promise<string | null> {
 
 export async function kvSet(key: string, value: string, ttlSeconds: number): Promise<void> {
   if (hasSharedStore()) await redis("SET", key, value, "EX", ttlSeconds);
-  else memory.set(key, { value, expires: Date.now() + ttlSeconds * 1000 });
+  else memSet(key, value, Date.now() + ttlSeconds * 1000);
 }
 
 export async function kvDel(key: string): Promise<void> {
@@ -55,19 +60,22 @@ export async function kvSetIfAbsent(key: string, ttlSeconds: number): Promise<bo
   if (hasSharedStore())
     return (await redis<string | null>("SET", key, "1", "NX", "EX", ttlSeconds)) === "OK";
   if (memGet(key) !== null) return false;
-  memory.set(key, { value: "1", expires: Date.now() + ttlSeconds * 1000 });
+  memSet(key, "1", Date.now() + ttlSeconds * 1000);
   return true;
 }
 
+/**
+ * Counts in ONE atomic step (a tiny Lua script): add 1, and give a new counter its expiry. Two
+ * separate calls could leave a counter with no expiry if the second failed, blocking a visitor
+ * for good.
+ */
+const INCR_WITH_TTL =
+  "local n = redis.call('INCR', KEYS[1]) if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return n";
+
 /** Adds 1 and returns the new count; the counter expires `ttlSeconds` after it was created. */
 export async function kvIncr(key: string, ttlSeconds: number): Promise<number> {
-  if (hasSharedStore()) {
-    const n = await redis<number>("INCR", key);
-    if (n === 1) await redis("EXPIRE", key, ttlSeconds);
-    return n;
-  }
+  if (hasSharedStore()) return Number(await redis<number>("EVAL", INCR_WITH_TTL, 1, key, ttlSeconds));
   const n = Number(memGet(key) ?? 0) + 1;
-  const expires = memory.get(key)?.expires ?? Date.now() + ttlSeconds * 1000;
-  memory.set(key, { value: String(n), expires });
+  memSet(key, String(n), memory.get(key)?.expires ?? Date.now() + ttlSeconds * 1000);
   return n;
 }

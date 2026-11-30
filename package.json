@@ -40,6 +40,7 @@
     "@nuxt/image": "^2.2.1",
     "@nuxtjs/robots": "^6.2.4",
     "@nuxtjs/sitemap": "^8.6.2",
+    "@supabase/supabase-js": "^2.119.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/vue-query": "^5.108.1",
     "@vee-validate/yup": "^4.15.1",

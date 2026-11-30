@@ -204,15 +204,18 @@ export default defineEventHandler(async (event) => {
 
   let email: Omit<SiteEmail, "inbox">;
   let ref: string;
+  let values: Record<string, unknown>;
   try {
     if (form === "sponsor") {
       const v = await sponsorSchema.validate(raw, { stripUnknown: true });
       ref = reference("SP");
       email = sponsorEmail(v, ref, attached.has("sponsorPassport"));
+      values = v;
     } else {
       const v = await recipientSchema.validate(raw, { stripUnknown: true });
       ref = reference("RA");
       email = recipientEmail(v, ref, attached);
+      values = v;
     }
   } catch (e) {
     return apiFail(e instanceof Error ? e.message : "Please check the form.");
@@ -227,17 +230,39 @@ export default defineEventHandler(async (event) => {
     content: f.data.toString("base64"),
   }));
 
+  // Records first: the application, then each document in the PRIVATE bucket (sponsorship/…,
+  // readable only by programmes staff), linked to it.
+  const applicationId = await saveRecord("sponsorship_applications", {
+    reference: ref,
+    form,
+    payload: values as never,
+  });
+  if (applicationId) {
+    const stored = await Promise.all(
+      files.map(async (f) => {
+        const path = await savePrivateFile("sponsorship", ref, f.name!, f.data, f.type!);
+        return path ? { application_id: applicationId, field: f.name!, storage_path: path } : null;
+      }),
+    );
+    await saveRecords(
+      "sponsorship_files",
+      stored.filter((r) => r !== null),
+    );
+  }
+
   try {
     // Sponsors are giving money → donations; recipient applications → the main inbox.
     await sendSiteEmail({
       inbox: form === "sponsor" ? "donations" : "contact",
       ...email,
       attachments,
+      related: { type: "sponsorship", id: ref },
     });
   } catch (e) {
     // oxlint-disable-next-line no-console
     console.error("[sponsorship email]", form, (e as { data?: unknown })?.data ?? e);
-    return apiFail("We couldn't send your application just now. Please try again later.");
+    if (!applicationId)
+      return apiFail("We couldn't send your application just now. Please try again later.");
   }
   return { status: true as const, message: "", data: { received: true as const, reference: ref } };
 });

@@ -11,14 +11,21 @@
     "app/components/**/*.vue",
     "app/composables/**/*.ts",
     "app/utils/**/*.ts",
-    "scripts/*.mjs"
+    "scripts/*.mjs",
+    "server/api/**/*.ts",
+    "server/plugins/**/*.ts"
   ],
   "project": [
     "app/**/*.{ts,vue}",
+    "server/**/*.ts",
     "scripts/*.mjs"
   ],
   "ignoreDependencies": [
     "vue-tsc",
-    "@phosphor-icons/core"
+    "@phosphor-icons/core",
+    "h3"
+  ],
+  "ignore": [
+    "app/shared/database.types.ts"
   ]
 }

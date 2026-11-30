@@ -122,9 +122,25 @@ const error = ref("");
 
 /** Example photos: stock stand-ins showing each case (never captioned as real children). */
 const TIPS: { label: string; image: ImageSlot; good: boolean }[] = [
-  { label: "Smiling, facing you", image: photo("/images/storybook/tip-good.jpg", "girlSmiling", "A child smiling at the camera"), good: true },
-  { label: "Facing away", image: photo("/images/storybook/tip-away.jpg", "childFacingAway", "A child facing away from the camera"), good: false },
-  { label: "Group photo", image: photo("/images/storybook/tip-group.jpg", "childrenWithBooks", "A group of children"), good: false },
+  {
+    label: "Smiling, facing you",
+    image: photo("/images/storybook/tip-good.jpg", "girlSmiling", "A child smiling at the camera"),
+    good: true,
+  },
+  {
+    label: "Facing away",
+    image: photo(
+      "/images/storybook/tip-away.jpg",
+      "childFacingAway",
+      "A child facing away from the camera",
+    ),
+    good: false,
+  },
+  {
+    label: "Group photo",
+    image: photo("/images/storybook/tip-group.jpg", "childrenWithBooks", "A group of children"),
+    good: false,
+  },
 ];
 
 function onFile(event: Event) {

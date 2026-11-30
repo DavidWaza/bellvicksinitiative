@@ -3,6 +3,9 @@
 </template>
 
 <script setup lang="ts">
-usePageSeo({ title: "Order confirmation — The Giving Shop", description: "Your Giving Shop order." });
+usePageSeo({
+  title: "Order confirmation — The Giving Shop",
+  description: "Your Giving Shop order.",
+});
 useHead({ meta: [{ name: "robots", content: "noindex" }] });
 </script>

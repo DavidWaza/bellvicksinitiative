@@ -60,9 +60,7 @@
                     type="checkbox"
                     :checked="item.colouring === true"
                     class="mt-0.5 size-5 shrink-0 cursor-pointer accent-coral-600"
-                    @change="
-                      setColouring(item.key, ($event.target as HTMLInputElement).checked)
-                    "
+                    @change="setColouring(item.key, ($event.target as HTMLInputElement).checked)"
                   />
                   <span class="min-w-0 text-sm">
                     <span class="flex flex-wrap items-center gap-x-2 font-bold text-base-900">
@@ -175,12 +173,13 @@ import {
 } from "../../domain/cart-types";
 
 const { items, ready, pricing, count, remove, setQuantity, setColouring } = useCart();
-const priced = computed(() => pricing.bookPrice > 0);
+const priced = computed(() => pricing.value.bookPrice > 0);
 /** The colouring book is offered once its price is set (base ₦10,000). */
-const colouringOn = computed(() => canChargeColouring(pricing));
+const colouringOn = computed(() => canChargeColouring(pricing.value));
 const colouringCount = computed(() =>
   items.value.reduce((n, i) => n + (i.colouring ? i.quantity : 0), 0),
 );
 const lineTotal = (i: CartItem) =>
-  pricing.bookPrice * i.quantity + (i.colouring ? pricing.colouringPrice * i.quantity : 0);
+  pricing.value.bookPrice * i.quantity +
+  (i.colouring ? pricing.value.colouringPrice * i.quantity : 0);
 </script>

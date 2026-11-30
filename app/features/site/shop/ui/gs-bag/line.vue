@@ -13,10 +13,17 @@
     </NuxtLink>
     <div
       v-else-if="item.gift"
-      :class="cn('grid aspect-square place-items-center rounded-2xl', TONE_CLASSES[item.gift.tone].soft)"
+      :class="
+        cn('grid aspect-square place-items-center rounded-2xl', TONE_CLASSES[item.gift.tone].soft)
+      "
       aria-hidden="true"
     >
-      <NIcon :name="item.gift.icon" weight="duotone" size="55%" :class="TONE_CLASSES[item.gift.tone].ink" />
+      <NIcon
+        :name="item.gift.icon"
+        weight="duotone"
+        size="55%"
+        :class="TONE_CLASSES[item.gift.tone].ink"
+      />
     </div>
 
     <div class="flex min-w-0 flex-col gap-1">

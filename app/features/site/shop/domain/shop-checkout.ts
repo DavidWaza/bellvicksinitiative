@@ -1,27 +1,23 @@
 import * as yup from "yup";
 import { giftBySlug } from "./gift-items";
-import { productBySlug } from "./shop-products";
-import { MAX_BAG_LINES, MAX_LINE_QUANTITY } from "./shop-types";
+import {
+  MAX_BAG_LINES,
+  MAX_LINE_QUANTITY,
+  type Catalogue,
+  type Product,
+  type ProductVariant,
+  type ShopSettings,
+} from "./shop-types";
 
 /**
- * Giving Shop checkout (Paystack). The SERVER prices every order from these catalogues and the
- * settings below, never from the browser. Two kinds of line:
+ * Giving Shop checkout (Paystack). The SERVER prices every order from the catalogue it reads from
+ * the database at that moment, never from the browser. The bag and checkout pages run the same
+ * rules on the catalogue they were given, so what the buyer sees matches what they're charged.
+ * Two kinds of line:
  *   - "self": a donated product the buyer keeps (delivered to them);
  *   - "gift": a school item the buyer pays for and Bellvicks gives to a child (nothing delivered).
- *
- * Safety switches (both NUXT_PUBLIC_*, read at build time):
- *   - shopProductsLive: "For yourself" products are SAMPLE content today. They can't be paid for
- *     until real products are loaded and this is set to 1. Gifts (BGAI's own school-items list
- *     and costs) can always be paid for.
- *   - shopDeliveryNgn: delivery fee for "For yourself" orders in Nigeria (0 = free, -1 = not set:
- *     those orders can't be paid for yet).
+ * "For yourself" orders need the delivery fee to be set (settings.deliveryNgn ≥ 0).
  */
-export interface ShopSettings {
-  productsLive: boolean;
-  /** Naira; -1 = not set. */
-  deliveryNgn: number;
-}
-
 export interface ShopCheckoutLine {
   kind: "self" | "gift";
   slug: string;
@@ -34,6 +30,10 @@ export interface PricedLine extends ShopCheckoutLine {
   name: string;
   price: number;
   total: number;
+  /** Database ids (server use; absent for the built-in gift list). */
+  productId?: string;
+  variantId?: string;
+  giftId?: string;
 }
 
 export interface ShopTotals {
@@ -46,22 +46,102 @@ export interface ShopTotals {
   gifts: number;
 }
 
-/** Prices lines from the catalogues. Unknown or invalid lines are dropped. */
-export function priceLines(lines: ShopCheckoutLine[]): PricedLine[] {
-  return lines.slice(0, MAX_BAG_LINES).flatMap((l): PricedLine[] => {
+export const productBySlug = (catalogue: Catalogue, slug: string): Product | null =>
+  catalogue.products.find((p) => p.slug === slug) ?? null;
+
+/** The variant for a colour/size choice. Empty strings mean "no choice" (one-variant products). */
+export function variantFor(
+  product: Product,
+  colour?: string,
+  size?: string,
+): ProductVariant | null {
+  return (
+    product.variants.find((v) => v.colour === (colour ?? "") && v.size === (size ?? "")) ??
+    // A product without colour choices: any colour in the bag line is ignored.
+    (product.colours.length <= 1
+      ? (product.variants.find((v) => v.size === (size ?? "")) ?? null)
+      : null)
+  );
+}
+
+/** Can any of this product be bought right now? */
+export const inStock = (product: Product) =>
+  product.variants.some((v) => v.available === null || v.available > 0);
+
+function label(l: { name: string; colour?: string; size?: string }): string {
+  const options = [l.colour, l.size && `size ${l.size}`].filter(Boolean).join(", ");
+  return options ? `${l.name} (${options})` : l.name;
+}
+
+/**
+ * Prices bag lines against the catalogue. Lines that can't be bought are left out and explained
+ * in `problems` (no longer sold, a size missing, or not enough left).
+ */
+export function checkLines(
+  lines: ShopCheckoutLine[],
+  catalogue: Catalogue,
+): { priced: PricedLine[]; problems: string[]; byLine: (PricedLine | null)[] } {
+  const priced: PricedLine[] = [];
+  const problems: string[] = [];
+  const byLine: (PricedLine | null)[] = lines.map(() => null);
+  for (const [n, l] of lines.slice(0, MAX_BAG_LINES).entries()) {
+    const before = priced.length;
+    priceOne(l);
+    if (priced.length > before) byLine[n] = priced[before]!;
+  }
+  return { priced, problems, byLine };
+
+  function priceOne(l: ShopCheckoutLine) {
     const qty = Number(l?.quantity);
-    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_LINE_QUANTITY) return [];
-    if (l.kind === "gift") {
-      const g = giftBySlug(String(l.slug));
-      return g ? [{ kind: "gift", slug: g.slug, quantity: qty, name: g.name, price: g.price, total: g.price * qty }] : [];
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_LINE_QUANTITY) {
+      problems.push("A quantity in your bag isn't valid.");
+      return;
     }
-    const p = productBySlug(String(l.slug));
-    if (!p) return [];
-    const colour = p.colours.find((c) => c.name === l.colour)?.name ?? p.colours[0]?.name;
-    const size = p.sizes?.includes(String(l.size)) ? String(l.size) : undefined;
-    if (p.sizes?.length && !size) return [];
-    return [{ kind: "self", slug: p.slug, quantity: qty, colour, size, name: p.name, price: p.price, total: p.price * qty }];
-  });
+    if (l.kind === "gift") {
+      const g = giftBySlug(catalogue.gifts, String(l.slug));
+      if (!g) problems.push("A gift in your bag is no longer offered.");
+      else
+        priced.push({
+          kind: "gift",
+          slug: g.slug,
+          quantity: qty,
+          name: g.name,
+          price: g.price,
+          total: g.price * qty,
+          giftId: g.id,
+        });
+      return;
+    }
+    const p = productBySlug(catalogue, String(l.slug));
+    if (!p) {
+      problems.push("An item in your bag is no longer in the shop.");
+      return;
+    }
+    const v = variantFor(p, l.colour, l.size);
+    if (!v) {
+      problems.push(`${p.name}: please choose ${p.sizes?.length ? "a size" : "a colour"} again.`);
+      return;
+    }
+    const line = { name: p.name, colour: v.colour || undefined, size: v.size || undefined };
+    if (v.available !== null && v.available < qty) {
+      problems.push(
+        v.available === 0
+          ? `${label(line)} has sold out.`
+          : `Only ${v.available} of ${label(line)} left: please lower the quantity.`,
+      );
+      return;
+    }
+    priced.push({
+      kind: "self",
+      slug: p.slug,
+      quantity: qty,
+      ...line,
+      price: p.price,
+      total: p.price * qty,
+      productId: p.id,
+      variantId: v.id,
+    });
+  }
 }
 
 export function shopTotals(lines: PricedLine[], settings: ShopSettings): ShopTotals {
@@ -81,8 +161,6 @@ export function shopTotals(lines: PricedLine[], settings: ShopSettings): ShopTot
 export function blockedReason(lines: PricedLine[], settings: ShopSettings): string {
   if (!lines.length) return "Your bag is empty.";
   const hasSelf = lines.some((l) => l.kind === "self");
-  if (hasSelf && !settings.productsLive)
-    return "Items for yourself can't be bought online just yet. Gifts for a child can: remove the other items, or check back soon.";
   if (hasSelf && settings.deliveryNgn < 0)
     return "Delivery for items for yourself isn't set up yet. Gifts for a child can be paid for now.";
   return "";
@@ -92,13 +170,21 @@ const phone = yup
   .string()
   .trim()
   .required("Enter a phone number.")
-  .matches(/^[+()\d\s-]{7,20}$/, { excludeEmptyString: true, message: "Enter a valid phone number." });
+  .matches(/^[+()\d\s-]{7,20}$/, {
+    excludeEmptyString: true,
+    message: "Enter a valid phone number.",
+  });
 
 /** Buyer details. The address is only needed when something is delivered (a "self" line). */
 export const shopCheckoutSchema = yup.object({
   needsDelivery: yup.boolean().default(false),
   fullName: yup.string().trim().required("Enter your full name.").max(120),
-  email: yup.string().trim().email("Enter a valid email address.").required("Enter your email.").max(200),
+  email: yup
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .required("Enter your email.")
+    .max(200),
   phone,
   address: yup
     .string()

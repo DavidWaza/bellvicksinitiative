@@ -41,7 +41,14 @@ import type { Tone } from "~/utils/tones";
 
 const props = defineProps<{ current: "self" | "gift"; class?: HTMLAttributes["class"] }>();
 
-const WAYS: { id: "self" | "gift"; to: string; title: string; text: string; icon: IconName; tone: Tone }[] = [
+const WAYS: {
+  id: "self" | "gift";
+  to: string;
+  title: string;
+  text: string;
+  icon: IconName;
+  tone: Tone;
+}[] = [
   {
     id: "self",
     to: ROUTES.shop,

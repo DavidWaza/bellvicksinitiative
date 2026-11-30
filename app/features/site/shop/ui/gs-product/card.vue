@@ -1,17 +1,25 @@
 <template>
   <article class="group @container relative flex h-full flex-col">
     <gs-product-photo :product="product" />
-    <div class="mt-3 flex flex-col gap-1 @[15rem]:mt-4 @[15rem]:flex-row @[15rem]:items-start @[15rem]:justify-between @[15rem]:gap-3">
+    <div
+      class="mt-3 flex flex-col gap-1 @[15rem]:mt-4 @[15rem]:flex-row @[15rem]:items-start @[15rem]:justify-between @[15rem]:gap-3"
+    >
       <div class="min-w-0">
-        <h3 class="font-display text-base leading-snug font-semibold text-forest-900 @[15rem]:text-lg">
+        <h3
+          class="font-display text-base leading-snug font-semibold text-forest-900 @[15rem]:text-lg"
+        >
           <!-- The whole card is the link (stretched), the button sits above it. -->
           <NuxtLink :to="productPath(product.slug)" class="after:absolute after:inset-0">
             {{ product.name }}
           </NuxtLink>
         </h3>
-        <p class="mt-1 line-clamp-2 hidden text-sm text-base-550 @[15rem]:block">{{ product.summary }}</p>
+        <p class="mt-1 line-clamp-2 hidden text-sm text-base-550 @[15rem]:block">
+          {{ product.summary }}
+        </p>
       </div>
-      <p class="shrink-0 font-bold text-base-900 @[15rem]:pt-0.5">{{ formatMoney(product.price) }}</p>
+      <p class="shrink-0 font-bold text-base-900 @[15rem]:pt-0.5">
+        {{ formatMoney(product.price) }}
+      </p>
     </div>
     <div class="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 @[15rem]:gap-3">
       <!-- Colours available (chosen on the product page) -->
@@ -29,12 +37,16 @@
         />
       </div>
       <span v-else />
+      <span v-if="!available" class="text-sm font-bold text-base-550">Sold out</span>
       <NButton
+        v-else
         size="sm"
         variant="ghost"
         color="brand"
         class="relative z-10 w-full @[15rem]:w-auto"
-        :aria-label="needsOptions ? `Choose options for ${product.name}` : `Add ${product.name} to bag`"
+        :aria-label="
+          needsOptions ? `Choose options for ${product.name}` : `Add ${product.name} to bag`
+        "
         @click="onAdd"
       >
         <NIcon name="shoppingBag" />
@@ -47,9 +59,11 @@
 <script setup lang="ts">
 import { productPath } from "~/shared/site-routes";
 import { formatMoney } from "~/utils/format-money";
+import { inStock } from "../../domain/shop-checkout";
 import type { Product } from "../../domain/shop-types";
 
 const props = defineProps<{ product: Product }>();
+const available = computed(() => inStock(props.product));
 const colour = props.product.colours[0]?.name;
 /** Sizes or several colours are chosen on the product page. */
 const needsOptions = computed(

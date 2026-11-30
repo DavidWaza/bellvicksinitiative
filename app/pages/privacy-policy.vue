@@ -36,10 +36,10 @@
       </li>
     </ul>
     <p>
-      <strong>Storybook, donation and Giving Shop payments are handled by Paystack.</strong> You pay on
-      Paystack's secure page; we never see or store your card or bank details. Paystack also
-      receives your order or gift details so we can process it. Your cart is kept in your own browser until you check out. We do not
-      use analytics or advertising cookies.
+      <strong>Storybook, donation and Giving Shop payments are handled by Paystack.</strong> You pay
+      on Paystack's secure page; we never see or store your card or bank details. Paystack also
+      receives your order or gift details so we can process it. Your cart is kept in your own
+      browser until you check out. We do not use analytics or advertising cookies.
     </p>
 
     <h2>Why we use it</h2>

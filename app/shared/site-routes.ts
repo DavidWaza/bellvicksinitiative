@@ -65,17 +65,7 @@ export const CAUSE_SLUGS = [
 ] as const;
 export type CauseSlug = (typeof CAUSE_SLUGS)[number];
 
-/** The Giving Shop's product pages. Kept in step with features/site/shop/domain/shop-products.ts. */
-const PRODUCT_SLUGS = [
-  "give-hope-tshirt",
-  "bellvicks-tote",
-  "kindness-hoodie",
-  "bellvicks-cap",
-  "morning-hope-mug",
-  "dream-big-notebook",
-  "school-starter-set",
-  "giving-gift-box",
-] as const;
+/** A Giving Shop product page. Products live in the database (admin → Products). */
 export const productPath = (slug: string) => `${ROUTES.shop}/${slug}`;
 
 export const causePath = (slug: CauseSlug) => `${ROUTES.causes}/${slug}`;
@@ -94,12 +84,18 @@ export const NOINDEX_PATHS: string[] = [
   ROUTES.donateQr,
 ];
 
+/**
+ * Pages whose content comes from the database: rendered on first request, then cached and
+ * refreshed in the background (Vercel ISR, see nuxt.config.ts), so staff changes need no deploy.
+ * Product pages (/shop/<slug>) are covered by the same rule.
+ */
+export const LIVE_PATHS: string[] = [ROUTES.shop, ROUTES.shopGive];
+
 /** Paths prerendered at build time (the sitemap lists them all except NOINDEX_PATHS). */
 export const PRERENDER_PATHS: string[] = [
   ...new Set([
-    ...Object.values(ROUTES),
+    ...Object.values(ROUTES).filter((p) => !LIVE_PATHS.includes(p)),
     ...FOCUS_AREA_SLUGS.map(focusAreaPath),
     ...CAUSE_SLUGS.map(causePath),
-    ...PRODUCT_SLUGS.map(productPath),
   ]),
 ];

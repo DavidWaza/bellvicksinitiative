@@ -1,5 +1,5 @@
 import { downscaleToJpeg } from "~/utils/downscale-image";
-import type { CartItem, StorybookPricing } from "../domain/cart-types";
+import type { CartItem } from "../domain/cart-types";
 import { MAX_CART_LINES, MAX_PHOTO_CHARS, MAX_QUANTITY } from "../domain/cart-types";
 
 const STORAGE_KEY = "bv-storybook-cart";
@@ -20,16 +20,8 @@ let persisting = false;
 export default function useCart() {
   const items = useState<CartItem[]>("sb-cart", () => []);
   const ready = useState("sb-cart-ready", () => false);
-  const pub = useRuntimeConfig().public;
-  // An empty setting means "not set" (-1), not 0 / free: same rule as server/utils/storybook-pricing.
-  const amount = (v: unknown) =>
-    v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? -1 : Number(v);
-  const pricing: StorybookPricing = {
-    bookPrice: amount(pub.storybookPriceNgn),
-    colouringPrice: amount(pub.storybookColouringPriceNgn),
-    deliveryNigeria: amount(pub.storybookDeliveryNigeriaNgn),
-    deliveryInternational: amount(pub.storybookDeliveryInternationalNgn),
-  };
+  // Prices from admin → Settings (-1 = not set). The server prices the order again at checkout.
+  const settings = useStorybookSettings();
 
   onMounted(() => {
     if (ready.value) return;
@@ -117,8 +109,11 @@ export default function useCart() {
 
   return {
     items,
-    ready,
-    pricing,
+    /** The cart has loaded from this browser AND the prices have arrived. */
+    ready: computed(() => ready.value && settings.settled.value),
+    /** Prices in naira (-1 = not set), from admin → Settings. */
+    pricing: settings.pricing,
+    deliveryDays: settings.deliveryDays,
     count,
     add,
     remove,

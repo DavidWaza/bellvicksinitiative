@@ -2,10 +2,7 @@ import type { ApiResponse } from "~/shared/api-response";
 import { failResponse } from "~/shared/response-helpers";
 import { SITE_INFO } from "~/shared/site-info";
 import { shrinkPhotoForUpload } from "~/utils/downscale-image";
-import type {
-  ItemDonationReceived,
-  ItemDonationServicePort,
-} from "../../ports/item-donation.port";
+import type { ItemDonationReceived, ItemDonationServicePort } from "../../ports/item-donation.port";
 
 /**
  * REAL (not a mock): posts a "Donate an item" offer and its photos to our server, which emails the
@@ -22,8 +19,17 @@ export default function useItemDonationHttpAdapter(): ItemDonationServicePort {
       for (const [i, photo] of photos.entries())
         body.append("photos", await shrinkPhotoForUpload(photo, 1400), `item-${i + 1}.jpg`);
       if (receipt)
-        body.append("receipt", await asUpload(receipt), receipt.type === "application/pdf" ? "receipt.pdf" : "receipt.jpg");
-      if (proof) body.append("proof", await asUpload(proof), proof.type === "application/pdf" ? "proof.pdf" : "proof.jpg");
+        body.append(
+          "receipt",
+          await asUpload(receipt),
+          receipt.type === "application/pdf" ? "receipt.pdf" : "receipt.jpg",
+        );
+      if (proof)
+        body.append(
+          "proof",
+          await asUpload(proof),
+          proof.type === "application/pdf" ? "proof.pdf" : "proof.jpg",
+        );
       try {
         return await $fetch<ApiResponse<ItemDonationReceived>>("/api/shop/donate-item", {
           method: "POST",

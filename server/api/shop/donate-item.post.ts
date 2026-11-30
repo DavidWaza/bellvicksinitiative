@@ -112,8 +112,37 @@ export default defineEventHandler(async (event) => {
     ...(proof ? [{ filename: `${ref}-proof.${ext(proof.type)}`, content: proof.data.toString("base64") }] : []),
   ];
 
+  // Records first: the offer (status "new" in the admin's review pipeline), then its photos,
+  // receipt and proof in the PRIVATE bucket (item-donations/…, readable only by shop managers).
+  const offerId = await saveRecord("item_donations", {
+    reference: ref,
+    item_name: v.itemName,
+    payload: v as never,
+    contact_name: v.fullName,
+    whatsapp: v.whatsapp,
+    email: v.email ?? "",
+  });
+  if (offerId) {
+    const uploads = [
+      ...photos.map((p, i) => ({ kind: "photo", name: `photo-${i + 1}`, part: p })),
+      ...(receipt ? [{ kind: "receipt", name: "receipt", part: receipt }] : []),
+      ...(proof ? [{ kind: "proof", name: "proof", part: proof }] : []),
+    ];
+    const stored = await Promise.all(
+      uploads.map(async (u) => {
+        const path = await savePrivateFile("item-donations", ref, u.name, u.part.data, u.part.type!);
+        return path ? { item_donation_id: offerId, kind: u.kind, storage_path: path } : null;
+      }),
+    );
+    await saveRecords(
+      "item_donation_files",
+      stored.filter((r) => r !== null),
+    );
+  }
+
   try {
     await sendSiteEmail({
+      related: { type: "item_donation", id: ref },
       inbox: "donations",
       subject: `Item donation offer ${ref}: ${v.quantity}× ${v.itemName} from ${donor}`,
       title: "New item donation for The Giving Shop",
@@ -124,7 +153,7 @@ export default defineEventHandler(async (event) => {
   } catch (e) {
     // oxlint-disable-next-line no-console
     console.error("[item donation email]", (e as { data?: unknown })?.data ?? e);
-    return apiFail("We couldn't send your offer just now. Please try again later.");
+    if (!offerId) return apiFail("We couldn't send your offer just now. Please try again later.");
   }
   return { status: true as const, message: "", data: { received: true as const, reference: ref } };
 });

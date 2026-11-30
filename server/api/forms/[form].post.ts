@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { object, string, type AnyObjectSchema } from "yup";
 import { VOLUNTEER_INTERESTS } from "../../../app/features/site/home/domain/home-types";
 import {
@@ -176,8 +177,52 @@ function titleCaseKey(key: string) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * Records first (Phase 1): pledges → `donations` (status "pledged"), newsletter → the subscriber
+ * list, everything else → `form_submissions`. Returns what the email log should link to.
+ */
+async function record(
+  key: string,
+  inbox: Inbox,
+  v: Record<string, unknown>,
+): Promise<{ saved: boolean; related: { type: string; id: string } }> {
+  const email = String(v.email ?? "").trim().toLowerCase();
+  if (key === "pledge") {
+    const reference =
+      `BVDP-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`.toUpperCase();
+    const id = await saveRecord("donations", {
+      reference,
+      kind: v.frequency === "monthly" ? "monthly_pledge" : "pledge",
+      status: "pledged",
+      amount_minor: Math.round(Number(v.amount) * 100),
+      currency: String(v.currency),
+      target: String(v.target ?? "greatest-need"),
+      donor_name: String(v.name ?? ""),
+      donor_email: email,
+      message: String(v.message ?? ""),
+    });
+    return { saved: Boolean(id), related: { type: "donation", id: reference } };
+  }
+  if (key === "newsletter") {
+    const existing = await findRecord("newsletter_subscribers", "email", email);
+    const ok = existing
+      ? await updateRecord("newsletter_subscribers", { id: existing.id }, { status: "subscribed" })
+      : Boolean(await saveRecord("newsletter_subscribers", { email, source: "website" }));
+    return { saved: ok, related: { type: "newsletter", id: email } };
+  }
+  const id = await saveRecord("form_submissions", {
+    form: key,
+    inbox,
+    name: String(v.name ?? v.fullName ?? ""),
+    email,
+    payload: v as never,
+  });
+  return { saved: Boolean(id), related: { type: "form", id: id ?? key } };
+}
+
 export default defineEventHandler(async (event) => {
-  const form = FORMS[getRouterParam(event, "form") ?? ""];
+  const key = getRouterParam(event, "form") ?? "";
+  const form = FORMS[key];
   if (!form) return apiFail("Unknown form.");
 
   let values: Record<string, unknown>;
@@ -191,19 +236,19 @@ export default defineEventHandler(async (event) => {
   if (!(await underFormLimit(ip)))
     return apiFail("You've sent several forms in a short time. Please try again in an hour.");
 
+  const inbox = typeof form.inbox === "function" ? form.inbox(values) : form.inbox;
+  const { saved, related } = await record(key, inbox, values);
   try {
-    const inbox = typeof form.inbox === "function" ? form.inbox(values) : form.inbox;
-    await sendSiteEmail({ inbox, ...form.email(values) });
+    await sendSiteEmail({ inbox, ...form.email(values), related });
   } catch (e) {
     // oxlint-disable-next-line no-console
-    console.error(
-      "[form email]",
-      getRouterParam(event, "form"),
-      (e as { data?: unknown })?.data ?? e,
-    );
-    return apiFail(
-      "We couldn't send this just now. Please try again, or email us at info@bellvicksinitiative.org.",
-    );
+    console.error("[form email]", key, (e as { data?: unknown })?.data ?? e);
+    // Saved in the database: the team will see it in the admin, and the failed email is logged
+    // for a retry. Only when NEITHER worked has the visitor's message really been lost.
+    if (!saved)
+      return apiFail(
+        "We couldn't send this just now. Please try again, or email us at info@bellvicksinitiative.org.",
+      );
   }
   return { status: true as const, message: "", data: { received: true as const } };
 });

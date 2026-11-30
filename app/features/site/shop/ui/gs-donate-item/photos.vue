@@ -1,5 +1,8 @@
 <template>
-  <fieldset class="flex flex-col gap-2" :aria-describedby="error ? 'item-photos-error' : 'item-photos-hint'">
+  <fieldset
+    class="flex flex-col gap-2"
+    :aria-describedby="error ? 'item-photos-error' : 'item-photos-hint'"
+  >
     <legend class="mb-1 text-sm font-bold text-base-900">Photos of the item</legend>
     <ul role="list" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <li

@@ -4,11 +4,16 @@ import type { Tone } from "~/utils/tones";
 /**
  * "GIVE TO A CHILD": the second store. Here you don't buy for yourself: you PICK an item, PAY for
  * it, and it is DONATED to a child. Items and costs are BGAI's own school-items list from the
- * Back to School "Sponsor's Application Form". DUPLICATED from
- * features/site/sponsorship/domain/sponsorship-forms.ts (SCHOOL_ITEMS), because slices don't
- * import each other: keep the two lists in step.
+ * Back to School "Sponsor's Application Form".
+ *
+ * Staff manage the live list in the admin (/admin/gift-items, table `gift_items`). GIFT_ITEMS
+ * below is the same list as supabase/seed.sql, used only when the database isn't configured. It is
+ * DUPLICATED from features/site/sponsorship/domain/sponsorship-forms.ts (SCHOOL_ITEMS), because
+ * slices don't import each other: keep the lists in step.
  */
 export interface GiftItem {
+  /** Database id (absent for the built-in list). */
+  id?: string;
   slug: string;
   name: string;
   /** What's in it, as printed on the form ("2 pairs"). */
@@ -76,15 +81,54 @@ export const GIFT_ITEMS: GiftItem[] = [
   },
 ];
 
-/** Every item above for one child, as one gift. */
-export const FULL_KIT: GiftItem = {
-  slug: "full-school-kit",
-  name: "Full school kit",
-  price: GIFT_ITEMS.reduce((sum, i) => sum + i.price, 0),
-  blurb: "Uniform, shoes, socks, a bag, notebooks and textbooks: everything a child needs for school.",
-  icon: "gift",
-  tone: "coral",
-};
+const FULL_KIT_SLUG = "full-school-kit";
 
-export const giftBySlug = (slug: string) =>
-  slug === FULL_KIT.slug ? FULL_KIT : GIFT_ITEMS.find((g) => g.slug === slug);
+/** Every item for one child, as one gift (null when there are fewer than two items). */
+export function fullKit(gifts: GiftItem[]): GiftItem | null {
+  if (gifts.length < 2) return null;
+  return {
+    slug: FULL_KIT_SLUG,
+    name: "Full school kit",
+    price: gifts.reduce((sum, i) => sum + i.price, 0),
+    blurb:
+      `${gifts.map((g) => g.name.replace(/^School /i, "").toLowerCase()).join(", ")}: everything a child needs for school.`.replace(
+        /^./,
+        (c) => c.toUpperCase(),
+      ),
+    icon: "gift",
+    tone: "coral",
+  };
+}
+
+/** A gift by slug, the full kit included. */
+export const giftBySlug = (gifts: GiftItem[], slug: string) =>
+  slug === FULL_KIT_SLUG ? fullKit(gifts) : (gifts.find((g) => g.slug === slug) ?? null);
+
+/**
+ * Icons and colours staff may pick for a gift item in the admin. The database stores plain text,
+ * so anything else is shown as GIFT_FALLBACK. DUPLICATED in features/admin/gift-items/domain.
+ */
+export const GIFT_ICONS = [
+  "tshirt",
+  "sneaker",
+  "sock",
+  "backpack",
+  "notebook",
+  "books",
+  "book",
+  "stationery",
+  "tote",
+  "gift",
+  "package",
+  "heart",
+] as const satisfies readonly IconName[];
+export const GIFT_TONES = [
+  "sky",
+  "coral",
+  "lavender",
+  "sun",
+  "mint",
+  "accent",
+  "forest",
+] as const satisfies readonly Tone[];
+export const GIFT_FALLBACK = { icon: "gift", tone: "coral" } as const;

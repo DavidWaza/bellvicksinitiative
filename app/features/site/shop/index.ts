@@ -1,3 +1,3 @@
-// Barrel: domain only (ARCHITECTURE §9.2). The shop is frontend-only for now (no ports yet).
-export * from "./domain/shop-products";
+// Barrel: domain and port types only (ARCHITECTURE §9.2).
 export * from "./domain/shop-types";
+export type { CatalogueQueryPort, CatalogueServicePort } from "./ports/catalogue.port";

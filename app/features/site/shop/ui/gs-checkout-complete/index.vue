@@ -1,10 +1,18 @@
 <template>
-  <NSection tone="cream" spacing="none" labelledby="shop-complete-title" class="min-h-[70vh] py-12 md:py-16">
+  <NSection
+    tone="cream"
+    spacing="none"
+    labelledby="shop-complete-title"
+    class="min-h-[70vh] py-12 md:py-16"
+  >
     <NContainer>
       <div class="mx-auto flex max-w-lg flex-col items-center text-center" role="status">
         <template v-if="state === 'checking'">
           <NIconBlob icon="spinner" tone="sky" class="size-20 [&_svg]:animate-spin" />
-          <h1 id="shop-complete-title" class="font-display mt-6 text-3xl font-semibold text-forest-900">
+          <h1
+            id="shop-complete-title"
+            class="font-display mt-6 text-3xl font-semibold text-forest-900"
+          >
             Confirming your payment…
           </h1>
           <p class="mt-3 text-base-600">This only takes a moment. Please don't close this page.</p>
@@ -12,7 +20,10 @@
 
         <template v-else-if="state === 'paid' && order">
           <NIconBlob icon="check" tone="mint" class="size-20" />
-          <h1 id="shop-complete-title" class="font-display mt-6 text-3xl font-semibold text-forest-900">
+          <h1
+            id="shop-complete-title"
+            class="font-display mt-6 text-3xl font-semibold text-forest-900"
+          >
             Thank you{{ order.name ? `, ${order.name}` : "" }}!
           </h1>
           <p class="mt-3 text-base-600">
@@ -29,7 +40,10 @@
             </ul>
             <p class="mt-2 text-sm text-base-600">We'll give these to children who need them.</p>
           </div>
-          <div v-if="forYou.length" class="mt-4 w-full rounded-3xl bg-base-0 p-5 text-left shadow-soft">
+          <div
+            v-if="forYou.length"
+            class="mt-4 w-full rounded-3xl bg-base-0 p-5 text-left shadow-soft"
+          >
             <p class="font-bold text-forest-900">For you</p>
             <ul role="list" class="mt-2 grid gap-1 text-sm text-base-900">
               <li v-for="(l, i) in forYou" :key="i">{{ l.quantity }}× {{ l.name }}</li>
@@ -39,13 +53,18 @@
           <p class="mt-4 text-sm text-base-550">Order reference: {{ order.reference }}</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3">
             <NButton :to="ROUTES.shop" color="brand">Back to the shop</NButton>
-            <NButton :to="ROUTES.shopGive" variant="ghost" color="coral">Give to another child</NButton>
+            <NButton :to="ROUTES.shopGive" variant="ghost" color="coral"
+              >Give to another child</NButton
+            >
           </div>
         </template>
 
         <template v-else>
           <NIconBlob icon="warning" tone="coral" class="size-20" />
-          <h1 id="shop-complete-title" class="font-display mt-6 text-3xl font-semibold text-forest-900">
+          <h1
+            id="shop-complete-title"
+            class="font-display mt-6 text-3xl font-semibold text-forest-900"
+          >
             Payment not confirmed
           </h1>
           <p class="mt-3 text-base-600">{{ message }}</p>

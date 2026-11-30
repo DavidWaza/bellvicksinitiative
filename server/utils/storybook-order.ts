@@ -7,7 +7,7 @@
  * first, the customer's return to /checkout/complete or Paystack's webhook, and only once.
  */
 
-export interface PaystackChild {
+interface PaystackChild {
   name?: string;
   age?: number;
   gender?: string;
@@ -212,6 +212,7 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
 
   try {
     await sendSiteEmail({
+      related: { type: "order", id: tx.reference },
       inbox: "storybook",
       subject: `PAID storybook order ${tx.reference}: ${naira(tx.amount / 100)} (${t?.books ?? items.length} book${(t?.books ?? 0) === 1 ? "" : "s"}${t?.colouringBooks ? ` + ${t.colouringBooks} colouring` : ""})`,
       title: "New paid storybook order",

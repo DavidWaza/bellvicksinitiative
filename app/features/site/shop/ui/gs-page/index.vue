@@ -16,10 +16,14 @@
         <gs-bag-link />
       </template>
       <template #media>
-        <!-- A little shop window: three products, gently tilted -->
-        <div class="relative mx-auto grid max-w-md grid-cols-2 gap-4 sm:gap-5" aria-hidden="true">
+        <!-- A little shop window: up to three products, gently tilted -->
+        <div
+          v-if="windowProducts.length"
+          class="relative mx-auto grid max-w-md grid-cols-2 gap-4 sm:gap-5"
+          aria-hidden="true"
+        >
           <gs-product-photo
-            v-for="(p, i) in WINDOW"
+            v-for="(p, i) in windowProducts"
             :key="p.slug"
             :product="p"
             :show-badge="false"
@@ -35,6 +39,10 @@
               )
             "
           />
+          <NSticker class="absolute top-4 -right-2 text-xl">Every item donated ✨</NSticker>
+        </div>
+        <div v-else class="relative mx-auto grid max-w-xs place-items-center" aria-hidden="true">
+          <NIconBlob icon="gift" tone="sun" class="size-56" />
           <NSticker class="absolute top-4 -right-2 text-xl">Every item donated ✨</NSticker>
         </div>
       </template>
@@ -100,7 +108,10 @@
               Goods that do good
             </h2>
           </div>
-          <label class="flex items-center gap-2 text-sm font-bold text-base-900">
+          <label
+            v-if="products.length > 1"
+            class="flex items-center gap-2 text-sm font-bold text-base-900"
+          >
             <NIcon name="sliders" class="text-forest-500" />
             Sort
             <NSelect v-model="sort" :options="SHOP_SORTS" class="w-52 font-normal" />
@@ -108,7 +119,12 @@
         </div>
 
         <!-- Category filter: plain buttons, aria-pressed -->
-        <div class="mt-8 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+        <div
+          v-if="products.length"
+          class="mt-8 flex flex-wrap gap-2"
+          role="group"
+          aria-label="Filter by category"
+        >
           <button
             v-for="c in FILTERS"
             :key="c.value"
@@ -131,7 +147,35 @@
         </div>
 
         <p class="sr-only" role="status">{{ shown.length }} products shown</p>
+        <NEmptyState
+          v-if="!products.length"
+          icon="shop"
+          tone="sun"
+          :title="error ? 'The shop couldn’t load just now' : 'New donated items are on their way'"
+          class="mt-8"
+        >
+          {{
+            error
+              ? "Please refresh the page in a moment."
+              : "Our shelves are being stocked with goods from generous donors. Check back soon, or give a school item to a child today."
+          }}
+          <template #actions>
+            <NButton :to="ROUTES.shopGive" color="coral">
+              <NIcon name="heart" weight="fill" /> Give to a child
+            </NButton>
+          </template>
+        </NEmptyState>
+        <NEmptyState
+          v-else-if="!shown.length"
+          icon="shop"
+          tone="mint"
+          title="Nothing in this category yet"
+          class="mt-8"
+        >
+          Try another category, or see everything.
+        </NEmptyState>
         <ul
+          v-else
           role="list"
           class="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-4"
         >
@@ -151,11 +195,11 @@
             Looking for a gift that means more?
           </h2>
           <p class="mt-2 text-mint-100">
-            Our gift box comes wrapped with a card for your message, a present that gives twice.
+            Pay for a school uniform, shoes, a bag or books, and we give it to a child who needs it.
           </p>
         </div>
-        <NButton :to="productPath('giving-gift-box')" color="primary" size="lg">
-          See the gift box <NIcon name="arrowRight" />
+        <NButton :to="ROUTES.shopGive" color="primary" size="lg">
+          Give to a child <NIcon name="arrowRight" />
         </NButton>
       </NContainer>
     </NSection>
@@ -163,19 +207,19 @@
 </template>
 
 <script setup lang="ts">
-import { productPath, ROUTES } from "~/shared/site-routes";
+import { ROUTES } from "~/shared/site-routes";
 import type { IconName } from "~/utils/icons";
 import type { Tone } from "~/utils/tones";
-import { PRODUCTS, productBySlug } from "../../domain/shop-products";
 import {
   SHOP_CATEGORIES,
   SHOP_NAME,
   SHOP_SORTS,
   sortProducts,
-  type Product,
   type ShopCategory,
   type ShopSort,
 } from "../../domain/shop-types";
+
+const { products, error } = useShopCatalogue();
 
 const FILTERS: { value: ShopCategory | "all"; label: string; icon?: IconName }[] = [
   { value: "all", label: "All" },
@@ -184,17 +228,18 @@ const FILTERS: { value: ShopCategory | "all"; label: string; icon?: IconName }[]
 const category = ref<ShopCategory | "all">("all");
 const sort = ref<ShopSort>("featured");
 const countIn = (c: ShopCategory | "all") =>
-  c === "all" ? PRODUCTS.length : PRODUCTS.filter((p) => p.category === c).length;
+  c === "all" ? products.value.length : products.value.filter((p) => p.category === c).length;
 const shown = computed(() =>
   sortProducts(
-    category.value === "all" ? PRODUCTS : PRODUCTS.filter((p) => p.category === category.value),
+    category.value === "all"
+      ? products.value
+      : products.value.filter((p) => p.category === category.value),
     sort.value,
   ),
 );
 
-const WINDOW = ["giving-gift-box", "give-hope-tshirt", "morning-hope-mug"]
-  .map(productBySlug)
-  .filter((p): p is Product => Boolean(p));
+/** The first three products with a photo, in the order staff set ("featured"). */
+const windowProducts = computed(() => products.value.filter((p) => p.images.length).slice(0, 3));
 
 const STEPS: { title: string; text: string; icon: IconName; tone: Tone }[] = [
   {

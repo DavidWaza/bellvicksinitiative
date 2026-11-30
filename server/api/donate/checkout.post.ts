@@ -95,6 +95,19 @@ export default defineEventHandler(async (event) => {
 
   if (!res?.status || !res.data?.authorization_url)
     return apiFail("We couldn't start the payment just now. Please try again in a moment.");
+
+  // Records first: the gift as PENDING until Paystack confirms it.
+  await saveRecord("donations", {
+    reference,
+    kind: plan ? "monthly" : "one_off",
+    status: "pending",
+    amount_minor: amountKobo,
+    currency: "NGN",
+    target: donation.target,
+    donor_name: donation.name,
+    donor_email: donation.email,
+    message: donation.message ?? "",
+  });
   return {
     status: true as const,
     message: "",

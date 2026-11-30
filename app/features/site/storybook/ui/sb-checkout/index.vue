@@ -311,11 +311,11 @@ const [notes] = defineField("notes");
 watch(zone, () => (state.value = ""));
 
 const currentZone = computed<DeliveryZone>(() => zone.value ?? "nigeria");
-const totals = computed(() => cartTotals(items.value, pricing, currentZone.value));
-const chargeable = computed(() => canCharge(pricing, currentZone.value));
+const totals = computed(() => cartTotals(items.value, pricing.value, currentZone.value));
+const chargeable = computed(() => canCharge(pricing.value, currentZone.value));
 
 const fee = (z: DeliveryZone) =>
-  z === "nigeria" ? pricing.deliveryNigeria : pricing.deliveryInternational;
+  z === "nigeria" ? pricing.value.deliveryNigeria : pricing.value.deliveryInternational;
 function feeText(z: DeliveryZone) {
   const f = fee(z);
   return !isPriceSet(f) ? "Fee coming soon" : f === 0 ? "Free delivery" : formatMoney(f);

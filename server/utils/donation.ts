@@ -85,6 +85,7 @@ async function emailTeam(tx: DonationTransaction): Promise<void> {
   const monthly = d.frequency === "monthly";
   try {
     await sendSiteEmail({
+      related: { type: "donation", id: tx.reference },
       inbox: "donations",
       subject: `Donation received: ${amount}${monthly ? " a month" : ""} from ${d.name}`,
       title: monthly ? "New monthly donation (paid)" : "New donation (paid)",
@@ -162,11 +163,12 @@ async function emailDonor(tx: DonationTransaction): Promise<void> {
 
   try {
     await sendCustomerEmail({
+      related: { type: "donation", id: tx.reference },
       to,
       subject: `Thank you for your gift to Bellvicks Initiative (${tx.reference})`,
       html,
       text,
-      replyTo: String(config.donationsEmail || config.contactEmail || "") || undefined,
+      replyTo: (await inboxAddress("donations")) || undefined,
     });
   } catch (err) {
     await kvDel(marker).catch(() => undefined);
@@ -177,5 +179,6 @@ async function emailDonor(tx: DonationTransaction): Promise<void> {
 
 /** Everything that happens once a gift is confirmed: the team's email + the donor's receipt. */
 export async function handlePaidDonation(tx: DonationTransaction): Promise<void> {
+  await markDonationPaid(tx.reference, (tx as { id?: number }).id); // the record first
   await Promise.allSettled([emailTeam(tx), emailDonor(tx)]);
 }

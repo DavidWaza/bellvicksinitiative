@@ -1,12 +1,13 @@
+import { toPublicSettings } from "../../app/shared/site-settings";
 /**
  * The customer's receipt for a paid storybook order: "your payment was successful, thank you, it
  * arrives within N days". Sent once per order (shared-store marker), to the email given at
- * checkout, with replies going to the storybook inbox. Delivery days:
- * NUXT_PUBLIC_STORYBOOK_DELIVERY_DAYS (default 10; also shown on the confirmation page).
+ * checkout, with replies going to the storybook inbox. Delivery days: admin → Settings
+ * (default 10; also shown on the confirmation page).
  */
 const naira = (n: number | undefined) => `₦${Number(n ?? 0).toLocaleString("en-NG")}`;
 
-export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<void> {
+async function emailCustomerReceipt(tx: PaystackTransaction): Promise<void> {
   const order = tx.metadata?.order;
   const c = order?.customer ?? {};
   const to = (c.email ?? tx.customer?.email ?? "").trim();
@@ -16,7 +17,7 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
   if (!(await kvSetIfAbsent(marker, 30 * 24 * 60 * 60))) return;
 
   const config = useRuntimeConfig();
-  const days = Number(config.public.storybookDeliveryDays) || 10;
+  const days = toPublicSettings(await readSettingsSafe()).storybook.deliveryDays;
   const site = String(config.public.siteUrl).replace(/\/$/, "");
   const firstName = (c.fullName ?? "").trim().split(/\s+/)[0] || "there";
   const t = order?.totals;
@@ -98,12 +99,13 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
 
   try {
     await sendCustomerEmail({
+      related: { type: "order", id: tx.reference },
       to,
       subject: `Payment successful: your Bellvicks storybook order (${tx.reference})`,
       html,
       text,
       // Replies reach the storybook team (or the main inbox if that isn't set).
-      replyTo: String(config.storybookEmail || config.contactEmail || "") || undefined,
+      replyTo: (await inboxAddress("storybook")) || undefined,
     });
   } catch (err) {
     await kvDel(marker).catch(() => undefined); // let a reload or the webhook try again
@@ -114,5 +116,6 @@ export async function emailCustomerReceipt(tx: PaystackTransaction): Promise<voi
 
 /** Everything that happens once a payment is confirmed: the team's order email + the receipt. */
 export async function handlePaidOrder(tx: PaystackTransaction): Promise<void> {
+  await markOrderPaid(tx.reference, (tx as { id?: number }).id); // the record first
   await Promise.allSettled([emailPaidOrder(tx), emailCustomerReceipt(tx)]);
 }

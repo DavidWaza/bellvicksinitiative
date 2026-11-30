@@ -1,7 +1,6 @@
 import type {
   PricedLine,
   ShopCustomer,
-  ShopSettings,
   ShopTotals,
 } from "../../app/features/site/shop/domain/shop-checkout";
 
@@ -28,18 +27,6 @@ export interface ShopTransaction {
   reference: string;
   customer?: { email?: string };
   metadata?: { shop?: ShopOrderMeta };
-}
-
-/** Settings from runtime config. Env overrides arrive as strings, so read both forms. */
-export function shopSettings(): ShopSettings {
-  const pub = useRuntimeConfig().public;
-  const fee = pub.shopDeliveryNgn as unknown;
-  const live = pub.shopProductsLive as unknown;
-  return {
-    productsLive: live === true || live === "1" || live === 1,
-    deliveryNgn:
-      fee === "" || fee === null || fee === undefined || Number.isNaN(Number(fee)) ? -1 : Number(fee),
-  };
 }
 
 export function isGenuineShopOrder(tx: ShopTransaction | undefined): tx is ShopTransaction {
@@ -69,6 +56,7 @@ async function emailTeam(tx: ShopTransaction): Promise<void> {
   const kinds = [self.length && "to deliver", gifts.length && "gifts for children"].filter(Boolean).join(" + ");
   try {
     await sendSiteEmail({
+      related: { type: "order", id: tx.reference },
       inbox: "shop",
       subject: `PAID Giving Shop order ${tx.reference}: ${naira(totals.total)} (${kinds}) from ${c.fullName}`,
       title: "New paid order: The Giving Shop",
@@ -169,11 +157,12 @@ async function emailBuyer(tx: ShopTransaction): Promise<void> {
 
   try {
     await sendCustomerEmail({
+      related: { type: "order", id: tx.reference },
       to,
       subject: `Payment successful: your Giving Shop order (${tx.reference})`,
       html,
       text,
-      replyTo: String(config.shopEmail || config.donationsEmail || config.contactEmail || "") || undefined,
+      replyTo: (await inboxAddress("shop")) || undefined,
     });
   } catch (err) {
     await kvDel(marker).catch(() => undefined);
@@ -183,5 +172,6 @@ async function emailBuyer(tx: ShopTransaction): Promise<void> {
 }
 
 export async function handlePaidShopOrder(tx: ShopTransaction): Promise<void> {
+  await markOrderPaid(tx.reference, (tx as { id?: number }).id); // the record first
   await Promise.allSettled([emailTeam(tx), emailBuyer(tx)]);
 }

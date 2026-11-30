@@ -86,7 +86,14 @@ export default defineEventHandler(async (event) => {
 
   // Only valid requests count towards the daily limits.
   const ip = clientIp(event);
-  if (!(await allow(ip, Number(config.storybookCoversPerIp), Number(config.storybookCoversPerDay))))
+  const limits = await readSettingsSafe();
+  if (
+    !(await allow(
+      ip,
+      Number(limits["storybook.covers_per_visitor"]),
+      Number(limits["storybook.covers_per_day"]),
+    ))
+  )
     return fail(
       "We've reached today's limit for illustrated covers. Your drawn covers are ready below; please try again tomorrow.",
     );

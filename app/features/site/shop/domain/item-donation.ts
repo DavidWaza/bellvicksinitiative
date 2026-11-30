@@ -25,7 +25,12 @@ export const ITEM_CONDITIONS: {
   description: string;
   icon: IconName;
 }[] = [
-  { value: "new", label: "New", description: "Unused, ideally with tags or packaging.", icon: "tag" },
+  {
+    value: "new",
+    label: "New",
+    description: "Unused, ideally with tags or packaging.",
+    icon: "tag",
+  },
   {
     value: "like-new",
     label: "Like new",
@@ -91,11 +96,7 @@ export const itemDonationSchema = yup.object({
     .min(1, "At least 1.")
     .max(500, "For more than 500, please contact us.")
     .required("Enter how many."),
-  description: yup
-    .string()
-    .trim()
-    .max(1500, "Please keep it under 1,500 characters.")
-    .default(""),
+  description: yup.string().trim().max(1500, "Please keep it under 1,500 characters.").default(""),
   estimatedValue: yup.string().trim().max(40).default(""),
   // Receipt
   hasReceipt: yup.string().oneOf(["yes", "no"]).required("Please tell us if you have a receipt."),
@@ -115,9 +116,7 @@ export const itemDonationSchema = yup.object({
     .string()
     .trim()
     .max(300)
-    .when("handover", ([h], s) =>
-      h === "pickup" ? s.required("Enter the pickup address.") : s,
-    )
+    .when("handover", ([h], s) => (h === "pickup" ? s.required("Enter the pickup address.") : s))
     .default(""),
   city: yup.string().trim().required("Enter the city or town.").max(80),
   state: yup.string().trim().required("Enter the state.").max(80),

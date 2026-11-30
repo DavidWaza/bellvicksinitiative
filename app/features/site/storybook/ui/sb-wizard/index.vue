@@ -340,7 +340,6 @@ const PILL =
 const photoUrl = ref<string | null>(null);
 watch(photoUrl, (url) => (draft.hasPhoto = Boolean(url)));
 
-
 const name = computed(() => draft.name.trim() || "your child");
 const copy = computed(() => {
   const n = name.value;

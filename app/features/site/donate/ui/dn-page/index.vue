@@ -129,12 +129,7 @@
               </NField>
             </div>
 
-            <NField
-              v-slot="f"
-              label="Additional information"
-              optional
-              :error="errors.message"
-            >
+            <NField v-slot="f" label="Additional information" optional :error="errors.message">
               <NTextarea
                 :id="f.id"
                 v-model="message"
@@ -164,12 +159,7 @@
               </p>
             </div>
 
-            <NButton
-              type="submit"
-              size="lg"
-              :disabled="busy"
-              class="w-full px-6 whitespace-nowrap"
-            >
+            <NButton type="submit" size="lg" :disabled="busy" class="w-full px-6 whitespace-nowrap">
               <NIcon
                 :name="busy ? 'spinner' : 'heart'"
                 weight="fill"

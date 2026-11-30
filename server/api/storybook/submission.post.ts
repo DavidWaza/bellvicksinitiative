@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { writeStories } from "../../../app/features/site/storybook/domain/story-templates";
 import {
   parseStoryDraft,
@@ -42,8 +43,27 @@ export default defineEventHandler(async (event) => {
     (q) => [q.prompt.replaceAll("{name}", draft.name), draft.answers[q.id]!] as [string, string],
   );
 
+  // Records first: the questionnaire (deleted after 30 days unless it becomes an order, see
+  // storybook_requests.delete_after), the child's photo in the PRIVATE bucket (storybook/…,
+  // readable only by fulfilment staff).
+  const requestId = randomUUID();
+  const photoPath = photoOk
+    ? await savePrivateFile("storybook", requestId, "child-photo", photo!.data, photo!.type!)
+    : null;
+  const { email: parentEmail, ...child } = draft;
+  const savedId = await saveRecord("storybook_requests", {
+    id: requestId,
+    child_name: draft.name,
+    child: child as never,
+    parent_email: parentEmail,
+    stories: books.map((b) => ({ id: b.id, title: b.title })) as never,
+    photo_path: photoPath,
+    consent: draft.guardianConsent,
+  });
+
   try {
     await sendSiteEmail({
+      related: { type: "storybook_request", id: requestId },
       inbox: "storybook",
       subject: `New storybook: ${draft.name}, age ${draft.age} (from ${draft.from})`,
       title: `New storybook for ${draft.name}`,
@@ -73,7 +93,7 @@ export default defineEventHandler(async (event) => {
   } catch (e) {
     // oxlint-disable-next-line no-console
     console.error("[storybook email]", (e as { data?: unknown })?.data ?? e);
-    return apiFail("We couldn't send your storybook details just now.");
+    if (!savedId) return apiFail("We couldn't send your storybook details just now.");
   }
   return { status: true as const, message: "", data: { received: true as const } };
 });

@@ -1,7 +1,11 @@
 <template>
-  <div :class="cn('relative isolate aspect-square overflow-hidden rounded-3xl bg-base-100', props.class)">
+  <div
+    :class="
+      cn('relative isolate aspect-square overflow-hidden rounded-3xl bg-base-100', props.class)
+    "
+  >
     <NBlobImage
-      :image="product.image"
+      :image="image ?? product.image"
       mask="none"
       :sizes="sizes"
       :preload="preload"
@@ -22,15 +26,18 @@
 
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
+import type { ImageSlot } from "~/shared/image";
 import type { Product } from "../../domain/shop-types";
 
 /**
- * A product's photo, square and rounded. Stock stand-ins until real product photos exist
- * (shared/photos.ts). The alt text describes what the photo actually shows.
+ * A product's photo, square and rounded: uploaded by staff in the admin (Supabase Storage).
+ * Without a photo, NBlobImage shows its neutral placeholder.
  */
 const props = withDefaults(
   defineProps<{
     product: Product;
+    /** Show this photo instead of the main one (the product page gallery). */
+    image?: ImageSlot;
     showBadge?: boolean;
     /** The "Donated" tag (off for small thumbnails). */
     showDonated?: boolean;
@@ -39,6 +46,12 @@ const props = withDefaults(
     preload?: boolean;
     class?: HTMLAttributes["class"];
   }>(),
-  { showBadge: true, showDonated: true, sizes: "xs:46vw sm:46vw md:30vw lg:300px", preload: false },
+  {
+    image: undefined,
+    showBadge: true,
+    showDonated: true,
+    sizes: "xs:46vw sm:46vw md:30vw lg:300px",
+    preload: false,
+  },
 );
 </script>

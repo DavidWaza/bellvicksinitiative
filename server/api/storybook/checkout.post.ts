@@ -63,7 +63,8 @@ export default defineEventHandler(async (event) => {
   if (!items.length || !valid)
     return apiFail("Your cart looks empty or out of date. Please refresh it.");
 
-  const pricing = storybookPricing();
+  const pricing = await storybookPricing().catch(() => null);
+  if (!pricing) return apiFail("We couldn't start the payment just now. Please try again in a moment.");
   if (!canCharge(pricing, customer.zone))
     return apiFail("Prices for this delivery option aren't set yet. Please contact us to order.");
   if (items.some((i) => i.colouring) && !canChargeColouring(pricing))
@@ -182,6 +183,95 @@ export default defineEventHandler(async (event) => {
     return apiFail("We couldn't start the payment just now. Please try again in a moment.");
 
   await Promise.all([holdOrderPhotos(reference, photos), holdOrderCovers(reference, covers)]);
+
+  // Records first: the order as PENDING (Paystack confirms it later), its lines, and the photos
+  // and covers in the PRIVATE bucket (orders/…, readable only by fulfilment staff).
+  const kobo = (naira: number) => Math.round(naira * 100);
+  const orderId = await saveRecord("orders", {
+    reference,
+    kind: "storybook",
+    customer_name: customer.fullName,
+    customer_email: customer.email,
+    customer_phone: customer.phone,
+    delivery: {
+      zone: customer.zone,
+      address: customer.address,
+      city: customer.city,
+      state: customer.state,
+      postcode: customer.postcode ?? "",
+      country: customer.zone === "nigeria" ? "Nigeria" : (customer.country ?? ""),
+    },
+    notes: customer.notes ?? "",
+    subtotal_kobo: kobo(totals.subtotal),
+    extras_kobo: kobo(totals.colouringSubtotal),
+    delivery_kobo: kobo(totals.delivery),
+    total_kobo: kobo(totals.total),
+  });
+  if (orderId) {
+    const lineIds = await saveRecords(
+      "order_lines",
+      items.flatMap((i) => [
+        {
+          order_id: orderId,
+          line_kind: "storybook" as const,
+          title: clip(i.title, 120),
+          quantity: i.quantity,
+          unit_kobo: kobo(pricing.bookPrice),
+          options: { bookId: clip(i.bookId, 40), inspiredBy: i.inspiredBy ?? [] } as never,
+          child: {
+            name: clip(i.child.name, NAME_MAX),
+            age: i.child.age,
+            gender: clip(i.child.gender, 4),
+            eyeColour: clip(i.child.eyeColour, 10),
+            from: clip(i.child.from, 40),
+            dedication: clip(i.child.dedication, 150),
+            answers: i.child.answers ?? {},
+          } as never,
+        },
+        ...(i.colouring === true
+          ? [
+              {
+                order_id: orderId,
+                line_kind: "colouring" as const,
+                title: `Colouring book: ${clip(i.title, 100)}`,
+                quantity: i.quantity,
+                unit_kobo: kobo(pricing.colouringPrice),
+                // Bulk inserts send null for any key a row leaves out (not the column default),
+                // so every row carries the same keys.
+                options: { bookId: clip(i.bookId, 40) } as never,
+                child: null,
+              },
+            ]
+          : []),
+      ]),
+    );
+    // Storybook line ids, in cart order (each item is a storybook line, maybe + a colouring line).
+    const bookLineIds = items.reduce<{ ids: string[]; at: number }>(
+      (acc, i) => {
+        acc.ids.push(lineIds[acc.at] ?? "");
+        acc.at += i.colouring === true ? 2 : 1;
+        return acc;
+      },
+      { ids: [], at: 0 },
+    ).ids;
+    const files = await Promise.all([
+      ...photos.map(async (p) => {
+        const path = await savePrivateFile("orders", reference, `photo-${p.child}`, Buffer.from(p.content, "base64"), p.ext === "jpg" ? "image/jpeg" : `image/${p.ext}`);
+        return path ? { order_id: orderId, kind: "child_photo", storage_path: path } : null;
+      }),
+      ...covers.map(async (c, n) => {
+        if (!c) return null;
+        const path = await savePrivateFile("orders", reference, `cover-${n + 1}`, Buffer.from(c, "base64"), "image/jpeg");
+        return path
+          ? { order_id: orderId, line_id: bookLineIds[n] || null, kind: "cover", storage_path: path }
+          : null;
+      }),
+    ]);
+    await saveRecords(
+      "order_files",
+      files.filter((f) => f !== null),
+    );
+  }
 
   return {
     status: true as const,

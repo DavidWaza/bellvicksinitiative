@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
-import { NOINDEX_PATHS, PRERENDER_PATHS } from "./app/shared/site-routes";
+import { LIVE_PATHS, NOINDEX_PATHS, PRERENDER_PATHS } from "./app/shared/site-routes";
 
 const appDir = join(import.meta.dirname, "app");
 
@@ -10,6 +10,18 @@ const appDir = join(import.meta.dirname, "app");
 const uiDirs = globSync("features/**/ui", { cwd: appDir });
 
 const SITE_URL = process.env.NUXT_PUBLIC_SITE_URL ?? "https://bellvicksinitiative.org";
+
+/** Product photos are served from Supabase Storage: @nuxt/image may only resize allowed hosts. */
+const SUPABASE_HOST = (() => {
+  try {
+    return new URL(process.env.NUXT_SUPABASE_URL ?? "").host;
+  } catch {
+    return "";
+  }
+})();
+
+/** Seconds a database-driven page is served from the cache before it's refreshed in the background. */
+const LIVE_PAGE_SECONDS = 60;
 
 /** Files still using invented demo values (shared/sample-content.ts). */
 const sampleFiles = globSync("**/*.{ts,vue}", { cwd: appDir }).filter((f) =>
@@ -63,6 +75,7 @@ export default defineNuxtConfig({
 
   image: {
     format: ["avif", "webp"],
+    domains: SUPABASE_HOST ? [SUPABASE_HOST] : [],
     screens: { xs: 360, sm: 600, md: 960, lg: 1280, xl: 1536, "2xl": 1920 },
   },
 
@@ -77,26 +90,34 @@ export default defineNuxtConfig({
 
   site: { url: SITE_URL, name: "Bellvicks Initiative" },
   sitemap: {
-    exclude: ["/_styleguide", ...NOINDEX_PATHS],
+    exclude: ["/_styleguide", "/admin/**", ...NOINDEX_PATHS],
+    // Product pages come from the database (server/api/__sitemap__/shop.get.ts).
+    sources: ["/api/__sitemap__/shop"],
   },
   robots: {
-    disallow: ["/_styleguide", ...NOINDEX_PATHS],
+    disallow: ["/_styleguide", "/admin", ...NOINDEX_PATHS],
   },
 
   runtimeConfig: {
+    // Supabase (docs/backend-architecture.md). Server only. Off until set: the site then works
+    // exactly as before (email only). The SERVICE ROLE key bypasses security rules: never expose
+    // it, never prefix it with NUXT_PUBLIC_.
+    supabaseUrl: "",
+    supabaseAnonKey: "",
+    supabaseServiceRoleKey: "",
+    /** Resend webhook signing secret (whsec_…): delivery updates for the email log. */
+    resendWebhookSecret: "",
     // Storybook AI covers (server only). Off until NUXT_OPENAI_API_KEY is set; see server/api/storybook.
     openaiApiKey: "",
     // GPT Image 2.5 "Sunburst": the model the approved Flick samples were made with.
     openaiImageModel: "gpt-image-2.5-sunburst",
-    /** Cover sets per visitor per day, and for the whole site per day (spending guard). */
-    storybookCoversPerIp: 3,
-    storybookCoversPerDay: 60,
     // Storybook checkout (server only): Paystack SECRET key. Off until set.
     paystackSecretKey: "",
     /** Paystack API address. Only changed for local testing against a stand-in server. */
     paystackApiBase: "https://api.paystack.co",
     // Form emails via Resend (server only); see server/utils/email.ts for which form goes where.
-    // Each inbox left empty falls back to contactEmail. The sender's domain must be verified.
+    // Each inbox left empty falls back to contactEmail. Admin → Settings can override any of them
+    // (owner only); these stay the fallback. The sender's domain must be verified.
     resendApiKey: "",
     storybookEmail: "",
     volunteerEmail: "",
@@ -110,21 +131,8 @@ export default defineNuxtConfig({
     public: {
       // Must match the server key being set (build AND runtime): it changes the photo consent text.
       storybookAiCovers: process.env.NUXT_PUBLIC_STORYBOOK_AI_COVERS === "1",
-      // Storybook prices in naira. -1 = not set yet (checkout shows "price coming soon").
-      // 0 delivery = free delivery. Read at build time too: rebuild after changing.
-      storybookPriceNgn: -1,
-      /** The optional matching colouring book, per copy. Base price ₦10,000. */
-      storybookColouringPriceNgn: 10000,
-      storybookDeliveryNigeriaNgn: -1,
-      storybookDeliveryInternationalNgn: -1,
-      /** "Your order will arrive within N days" (receipt email + confirmation page). */
-      storybookDeliveryDays: 10,
-      // The Giving Shop (see features/site/shop/domain/shop-checkout.ts). "For yourself"
-      // products are sample content: they can only be paid for once real products are loaded
-      // and NUXT_PUBLIC_SHOP_PRODUCTS_LIVE=1. Gifts for a child can always be paid for.
-      shopProductsLive: process.env.NUXT_PUBLIC_SHOP_PRODUCTS_LIVE === "1",
-      /** Delivery fee in Nigeria for "For yourself" orders. 0 = free, -1 = not set yet. */
-      shopDeliveryNgn: -1,
+      // Prices, delivery fees, delivery time and AI-cover limits are NOT here: they're set in
+      // the admin (Settings, table `settings`, app/shared/site-settings.ts), no redeploy needed.
       siteUrl: SITE_URL,
       // Set once a real 1200×630 social image exists, e.g. "/images/og/default.jpg".
       ogImage: process.env.NUXT_PUBLIC_OG_IMAGE ?? "/brand/og-image.png",
@@ -135,8 +143,32 @@ export default defineNuxtConfig({
   // compresses responses itself. Prerendered pages are served from Vercel's CDN.
 
   routeRules: {
-    ...Object.fromEntries(PRERENDER_PATHS.map((path) => [path, { prerender: true }])),
+    // Database-driven pages (the shop): rendered on demand, cached, refreshed in the background.
+    ...Object.fromEntries(LIVE_PATHS.map((path) => [path, { isr: LIVE_PAGE_SECONDS }])),
+    "/shop/**": { isr: LIVE_PAGE_SECONDS },
+    // Everything else is prerendered (the bag and checkout pages under /shop/ too: no ISR).
+    ...Object.fromEntries(
+      PRERENDER_PATHS.map((path) => [
+        path,
+        path.startsWith("/shop/") ? { prerender: true, isr: false } : { prerender: true },
+      ]),
+    ),
     "/_styleguide": { prerender: false, robots: false },
+    // The admin (docs/backend-architecture.md §9): rendered in the browser behind a login, never
+    // prerendered, never indexed, never framed by another site, never cached.
+    "/admin/**": {
+      ssr: false,
+      prerender: false,
+      robots: false,
+      headers: {
+        "X-Frame-Options": "DENY",
+        "Content-Security-Policy": "frame-ancestors 'none'",
+        "Referrer-Policy": "no-referrer",
+        "Cache-Control": "no-store",
+      },
+    },
+    "/api/admin/**": { headers: { "Cache-Control": "no-store" } },
+    "/api/cron/**": { headers: { "Cache-Control": "no-store" } },
     // Old name of the storybook section.
     "/childrens-books": { redirect: { to: "/create-your-storybook", statusCode: 301 } },
   },

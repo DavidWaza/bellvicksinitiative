@@ -94,13 +94,105 @@ team names, its registration (CAC) number or book titles. **Never invent them.**
   covers customers who close the tab). Both send in the background (`event.waitUntil`).
   `NUXT_PAYSTACK_API_BASE` exists only to test against a local stand-in Paystack.
 - **The customer gets a receipt** (`server/utils/storybook-receipt.ts`): "payment successful, thank
-  you, arrives within N days" (`NUXT_PUBLIC_STORYBOOK_DELIVERY_DAYS`, default 10, also on
+  you, arrives within N days" (admin → Settings, default 10, also on
   `/checkout/complete`), with the order, totals and address; replies go to the storybook inbox.
   `handlePaidOrder` sends it and the team email independently, each once (its own shared-store
   marker). The logo loads from `<site>/brand/logo-160.png`, so it needs the deployed site.
 - **Never read `window.location.search` on a prerendered page's first mount.** While it hydrates,
   the router briefly replaces the address without its query string. `/checkout/complete` read it
   then, found no `?reference`, and no payment could ever be confirmed. Use `useRoute().query`.
+
+## Backend: Supabase (being built)
+
+The plan is `docs/backend-architecture.md` (phases 0–7); setup steps are `supabase/README.md`.
+
+- **Phase 0 is in place:** the schema, Row Level Security, stock functions and storage buckets live
+  as SQL in `supabase/migrations/` (apply in filename order, then `supabase/seed.sql`). **Never
+  change the production database by hand:** add a migration.
+- **Server only:** `server/utils/supabase.ts` (`serviceClient()` for the public site's own writes,
+  `userClient(token)` for staff, so RLS applies). The browser never talks to Supabase.
+- **Live project:** `bellvicks-initiative` (ref `weuenwszrugpddjqyrfy`, `eu-west-1`), all
+  migrations applied (Phase 3's 700 and 800 on 2026-11-30); Supabase's security advisor reports no issues. Types are generated
+  into `app/shared/database.types.ts`: **regenerate after every migration.**
+- **New Supabase projects grant NO table access to the API roles** (only REFERENCES/TRIGGER/TRUNCATE).
+  `20261130000600_grants.sql` grants the server (`service_role`) and staff (`authenticated`, still
+  filtered by RLS) read/write, removes TRUNCATE (it ignores RLS) and sets the same defaults for
+  future tables. Policy helpers live in the `private` schema (not exposed by the API).
+- **Phase 1 (records first) is in place:** every public endpoint saves before it emails, through
+  `server/utils/records.ts` (`saveRecord`, `saveRecords`, `savePrivateFile`, `markOrderPaid`,
+  `markDonationPaid`, `recordPaymentEvent`). Forms → `form_submissions` (pledges → `donations`,
+  newsletter → `newsletter_subscribers`); Back to School → `sponsorship_applications` + files;
+  item offers → `item_donations` + files; storybook questionnaires → `storybook_requests` + photo;
+  checkouts → `orders` + `order_lines` (+ photos/covers) or `donations`, as **pending**; verify/webhook
+  → **paid** once (conditional update), shop orders commit stock; webhooks → `payment_events`.
+  Every email is logged in `email_outbox` (sent/failed, Resend id, `related` record).
+  **Records never break a request:** a failed save is logged and the email still goes; if the save
+  worked but the email failed, the visitor still sees success (it's in the database).
+- **Phase 2 (the admin) is in place at `/admin`** (client-rendered, never prerendered, indexed,
+  framed or cached; see `routeRules`). Slices under `app/features/admin/` (`ad-` prefixes): `shell`
+  (sign-in, layout nav), `overview`, `orders`, `forms`, `donations`, `activity`; shared bits in
+  `app/components/admin/` (`AdPageHeader`, `AdStatusBadge`, `AdLoadMore`), `app/utils/admin-fetch.ts`,
+  `app/utils/admin-routing.ts` (role → pages: **adding a role is a data change there**) and
+  `app/middleware/admin.global.ts` (only touches `/admin`; sitemap/robots never gated).
+  **Sign-in never touches Supabase from the browser:** `server/api/admin/auth/*` (password →
+  TOTP set-up or code → aal2 session in httpOnly, SameSite=Strict cookies; reset/set-password
+  links open `/admin/reset`). **Every admin API route starts with `requireStaff(event, roles)`**
+  (`server/utils/admin-session.ts`): session (refreshed), token validated with Supabase, aal2,
+  active staff row read AS the user, role, and same-origin for writes (CSRF). Queries then run
+  as that staff member (`staff.db`), so RLS applies; changes call `audit(...)`. Status moves are
+  shared rules in each slice's domain (`allowedMoves`, `donationMoves`), checked on the server.
+  Refunds are made in Paystack and only *recorded* (finance/owner/admin).
+- **Phase 3 (the shop in the database) is in place.** Products, photos, options/stock and "Give to
+  a child" items live in Supabase and are managed at `/admin/products`, `/admin/gift-items` and
+  `/admin/item-offers` (owner/admin/shop_manager; slices `admin/products`, `admin/gift-items`,
+  `admin/item-offers`; one yup schema per form shared with `server/api/admin/*`). The site reads
+  ONE `Catalogue` from `server/utils/shop-catalogue.ts`: `readCatalogue()` (fresh, for checkout)
+  and `publicCatalogue()` (30 s cache) behind `GET /api/public/shop/catalogue` (CDN `s-maxage=30`).
+  `/shop`, `/shop/give-to-a-child` and `/shop/<slug>` are **ISR (60 s), not prerendered**
+  (`LIVE_PATHS` in `site-routes.ts`); product URLs reach the sitemap via `/api/__sitemap__/shop`.
+  Without the database the shop has no products and the built-in gift list. **The invented sample
+  products are gone; nothing is seeded.** Checkout: price from the DB (`checkLines`, stock
+  included) → save the pending order with product/variant ids → `reserve_order_stock` (all or
+  nothing) → Paystack; a failed Paystack start releases the stock (`abandonOrder`). Paying an
+  order that was already abandoned still works: `commit_order_stock` takes the stock then and logs
+  `stock_short` on the order if it sold out meanwhile. Hourly cron
+  `/api/cron/abandoned-checkouts` abandons unpaid orders after 24 h and releases their stock.
+  Product photos go to the public `product-images` bucket AS the staff member, type checked by
+  the file's bytes (`sniffImage`); `NUXT_SUPABASE_URL` must be set at BUILD time (it allows that
+  host in `@nuxt/image`). Publishing needs a price, a photo and an option (`publishProblem`,
+  checked on the server). An ordered product (or option) can only be archived: the DATABASE refuses the delete
+  (`order_lines` FKs are `ON DELETE RESTRICT`, migration 800), because shop managers can't read
+  orders. They get only the number, from `public.product_order_count()` (SECURITY DEFINER, role
+  checked inside; Supabase's advisor warns about it, on purpose). "Create product" on an
+  accepted item offer makes a DRAFT (price ₦0, donor NOT shown until staff tick it with consent)
+  and copies the donor's photos. The bag (`useBag`) holds lines only (the header count costs no
+  fetch); `useBagItems()` joins them with the catalogue and lists `problems`. Delivery fee:
+  setting `shop.delivery_kobo` (admin → Settings).
+- **Phase 4 (settings) is in place at `/admin/settings`** (owner/admin; slice `admin/settings`).
+  `app/shared/site-settings.ts` lists every setting ONCE (key, kind, limits, fallback) for the
+  server, the admin and the site: storybook prices, delivery fees and days, AI-cover limits, the
+  shop delivery fee, and the seven email inboxes. **Prices and fees live only in the database**
+  (the `NUXT_PUBLIC_*` price variables are gone): `readSettings()` (fresh: checkout, emails) and
+  `publicSettings()` (30 s cache, `/api/public/settings`, no inbox addresses). Without the database
+  every price is "not set", so nothing is charged. **Inboxes:** `inboxAddress(inbox)` = the
+  admin's setting, else the Vercel `NUXT_*_EMAIL`, else (shop) donations, else contact. **Only the
+  owner can change inboxes** (server check + database policy, migration 900). AI covers remain an
+  environment switch (`NUXT_PUBLIC_STORYBOOK_AI_COVERS`): it needs the OpenAI key and changes the
+  consent wording on prerendered pages.
+- **Email reliability:** `server/api/cron/email-retry.get.ts` (Vercel Cron every 10 min, `vercel.json`;
+  `Authorization: Bearer $CRON_SECRET`, read at run time) retries failed emails up to 5 times with
+  backoff. `server/api/resend/webhook.post.ts` (Svix signature, `NUXT_RESEND_WEBHOOK_SECRET`) marks
+  emails delivered / bounced / delayed.
+- **Bulk inserts send NULL for any key a row omits** (not the column default): give every row in
+  `saveRecords` the same keys. (Colouring-book order lines were lost to this once, caught in testing.)
+- **Off until configured:** without `NUXT_SUPABASE_URL` + `NUXT_SUPABASE_SERVICE_ROLE_KEY`,
+  `dbEnabled()` is false and the site works exactly as before (emails only).
+- **Staff security is enforced in the database too:** `public.has_role(...)` requires an active
+  `staff` row AND a two-factor (`aal2`) session; deactivation is instant; the audit log is
+  append-only; stock functions are callable only by the service role.
+- Agreed: admin at `/admin`; stock tracked per variant; first owner `info@bellvicksinitiative.org`;
+  children's photos deleted 90 days after delivery (unpaid questionnaires 30 days); refunds stay in
+  the Paystack dashboard.
 
 ## Hosting: Vercel
 
@@ -209,12 +301,12 @@ team names, its registration (CAC) number or book titles. **Never invent them.**
 | `features/site/about` | `ab-` | `/about`. Static domain content; team and CAC number are `TODO_CONTENT` (team hidden in production). |
 | `features/site/programmes` | `pr-` | `/what-we-do` and the six `/what-we-do/<slug>` pages. Static domain content. |
 | `features/site/causes` | `cs-` | `/causes` (location filter) and `/causes/<slug>`. Full ports/adapters/mock; funding numbers are `TODO_CONTENT`. |
-| `features/site/storybook` | `sb-` | `/create-your-storybook` (landing) and `/create-your-storybook/create` (8-step wizard: name, basics, questions (at least 3 answered, `MIN_ANSWERS`), photo + eye colour, from, dedication, email, pick books). **The 3 books follow the questionnaire answers, never a fixed or random set:** `domain/story-themes.ts` is the theme library (each theme says when it fits and how it uses the answers), `domain/story-templates.ts` scores them and gives every answered question (activity, pet, food, place, funny habit) a book before any answer gets a second one; siblings and pets join as sidekicks, and each book lists what it was `inspiredBy`. Classic stories (and a bedtime story for ages 1–3) only fill gaps. The photo stays in the browser (object URL) and needs a guardian-consent tick. The pick step adds books to a **cart** (`composition/use-cart.ts`: useState + localStorage, loaded after mount; its saver runs in a detached effect scope so it outlives the page). `/cart` → `/checkout` → **Paystack** (redirect to Paystack's hosted page) → `/checkout/complete`, which verifies the payment on our server (`server/api/storybook/checkout.post.ts`, `checkout/verify.get.ts`). The server recomputes every total from the price settings (`NUXT_PUBLIC_STORYBOOK_PRICE_NGN`, delivery fees for Nigeria / abroad; unset = "price coming soon", no charging). **Optional colouring book:** each cart line can add the matching colouring book (`colouring: true`, one per copy) at `NUXT_PUBLIC_STORYBOOK_COLOURING_PRICE_NGN` (default ₦10,000); priced again on the server and listed in the order email and receipt and sends the full order as Paystack metadata, so orders are visible in the Paystack dashboard without a database. Cart, checkout and complete are noindex and out of the sitemap. `/childrens-books` 301s here. Each book carries a `coverPrompt` (`domain/cover-prompts.ts`, matching the approved Flick samples); when the real service returns `coverUrl`, the AI cover replaces the drawn stand-in. Sample covers on the landing/home: `shared/storybook-samples.ts` + `NCoverStack` (masters in `brand/storybook/`). **AI covers** (real, not mock): `server/api/storybook/covers.post.ts` re-writes the stories server-side and draws each cover with OpenAI `gpt-image-2.5-sunburst` from the child's photo; off until `NUXT_OPENAI_API_KEY` + `NUXT_PUBLIC_STORYBOOK_AI_COVERS=1` are set (see `.env.example`). The consent text and privacy policy switch with that flag. Daily per-visitor and site-wide limits guard spending, in the shared store (the visitor's own limit is checked first, so one visitor can't use up everyone's budget). The questionnaire is checked on the server by one shared `parseStoryDraft` (domain), used by `submission.post.ts` and `covers.post.ts`. The wizard never sends the questionnaire email or the AI covers twice for the same answers (double-click guard + "already sent" key). Flick has no public API, which is why the server calls OpenAI directly. |
+| `features/site/storybook` | `sb-` | `/create-your-storybook` (landing) and `/create-your-storybook/create` (8-step wizard: name, basics, questions (at least 3 answered, `MIN_ANSWERS`), photo + eye colour, from, dedication, email, pick books). **The 3 books follow the questionnaire answers, never a fixed or random set:** `domain/story-themes.ts` is the theme library (each theme says when it fits and how it uses the answers), `domain/story-templates.ts` scores them and gives every answered question (activity, pet, food, place, funny habit) a book before any answer gets a second one; siblings and pets join as sidekicks, and each book lists what it was `inspiredBy`. Classic stories (and a bedtime story for ages 1–3) only fill gaps. The photo stays in the browser (object URL) and needs a guardian-consent tick. The pick step adds books to a **cart** (`composition/use-cart.ts`: useState + localStorage, loaded after mount; its saver runs in a detached effect scope so it outlives the page). `/cart` → `/checkout` → **Paystack** (redirect to Paystack's hosted page) → `/checkout/complete`, which verifies the payment on our server (`server/api/storybook/checkout.post.ts`, `checkout/verify.get.ts`). The server recomputes every total from the price settings (admin → Settings: book, colouring book, delivery Nigeria / abroad; unset = "price coming soon", no charging); the cart reads them from `/api/public/settings` after mount (`composition/use-storybook-settings.ts`). **Optional colouring book:** each cart line can add the matching colouring book (`colouring: true`, one per copy) at the colouring-book price in Settings (₦10,000); priced again on the server and listed in the order email and receipt and sends the full order as Paystack metadata, so orders are visible in the Paystack dashboard without a database. Cart, checkout and complete are noindex and out of the sitemap. `/childrens-books` 301s here. Each book carries a `coverPrompt` (`domain/cover-prompts.ts`, matching the approved Flick samples); when the real service returns `coverUrl`, the AI cover replaces the drawn stand-in. Sample covers on the landing/home: `shared/storybook-samples.ts` + `NCoverStack` (masters in `brand/storybook/`). **AI covers** (real, not mock): `server/api/storybook/covers.post.ts` re-writes the stories server-side and draws each cover with OpenAI `gpt-image-2.5-sunburst` from the child's photo; off until `NUXT_OPENAI_API_KEY` + `NUXT_PUBLIC_STORYBOOK_AI_COVERS=1` are set (see `.env.example`). The consent text and privacy policy switch with that flag. Daily per-visitor and site-wide limits guard spending, in the shared store (the visitor's own limit is checked first, so one visitor can't use up everyone's budget). The questionnaire is checked on the server by one shared `parseStoryDraft` (domain), used by `submission.post.ts` and `covers.post.ts`. The wizard never sends the questionnaire email or the AI covers twice for the same answers (double-click guard + "already sent" key). Flick has no public API, which is why the server calls OpenAI directly. |
 | `features/site/involved` | `gi-` | `/get-involved` hub plus volunteer, mentor and partner forms (yup schemas live in the domain). |
 | `features/site/news` | `nw-` | `/news` and `/news/stories`. Production shows an empty state until a post is publishable. |
 | `features/site/contact` | `ct-` | `/contact`: details plus a message form. |
 | `features/site/sponsorship` | `bs-` | **Back to School** (`/back-to-school`, `/sponsor-a-child`, `/apply`): BGAI's paper "Sponsor's Application Form" and "Recipient Application Form", digitised field for field (statements worded as printed, in `domain/sponsorship-forms.ts`). Multipart post with photos (passports, document copies, shrunk in the browser) to `server/api/sponsorship/[form].post.ts`, which validates with the same yup schemas and emails the contact inbox with a reference number ("No.") and, for recipients, a blank "For official use only" box. Signatures are typed names, dated server-side (Lagos). |
-| `features/site/shop` | `gs-` | **The Giving Shop.** Every item is **donated** by a person or organisation and the proceeds go to humanitarian work (say it boldly). Two stores: **`/shop`** (buy donated goods for yourself; catalogue `domain/shop-products.ts` is `sample(...)`, photos are plain Unsplash stand-ins `shop*` in `shared/photos.ts`) and **`/shop/give-to-a-child`** (pick, pay and the item is DONATED to a child; `domain/gift-items.ts` = BGAI's Back to School school-items list and costs, DUPLICATED from the sponsorship slice: keep in step). One bag (`composition/use-bag.ts`, localStorage) with lines `kind: "self" | "gift"`, shown as "For you" / "Given to a child"; **checkout is real (Paystack)**: `/shop/checkout` → `server/api/shop/checkout.post.ts` (prices every line from the catalogues; references `BVSH-…`) → `/shop/checkout/complete` → `shop/verify.get.ts`; the webhook also handles `BVSH-`. `server/utils/shop-order.ts` emails `NUXT_SHOP_EMAIL` (falls back to donations, then contact) once and the buyer a receipt once; gift lines are marked as donated to children (no delivery). **Safety switches:** "For yourself" products are sample content, so they are NOT payable until `NUXT_PUBLIC_SHOP_PRODUCTS_LIVE=1` and `NUXT_PUBLIC_SHOP_DELIVERY_NGN` is set (build-time: redeploy); gifts are always payable. **`/shop/donate-an-item`**: offer an item (photos, receipt proof or why-not, pickup/drop-off location, WhatsApp, contact name; **items must be resellable**), same yup schema in browser and `server/api/shop/donate-item.post.ts` → `NUXT_DONATIONS_EMAIL` with photos/receipt attached. Delivery/returns policies are `TODO_CONTENT`. Product slugs are duplicated in `PRODUCT_SLUGS` (`shared/site-routes.ts`) for prerendering. |
+| `features/site/shop` | `gs-` | **The Giving Shop.** Every item is **donated** by a person or organisation and the proceeds go to humanitarian work (say it boldly). Two stores: **`/shop`** (buy donated goods for yourself; products come from the database via `composition/use-shop-catalogue.ts`, added by staff at `/admin/products`) and **`/shop/give-to-a-child`** (pick, pay and the item is DONATED to a child; items from `gift_items`, managed at `/admin/gift-items`; `domain/gift-items.ts` keeps BGAI's list as the no-database fallback, DUPLICATED from the sponsorship slice and `supabase/seed.sql`: keep in step; the full kit is worked out from the active items). One bag (`composition/use-bag.ts`, localStorage) with lines `kind: "self" | "gift"`, shown as "For you" / "Given to a child"; **checkout is real (Paystack)**: `/shop/checkout` → `server/api/shop/checkout.post.ts` (prices every line from the database catalogue and reserves stock; references `BVSH-…`) → `/shop/checkout/complete` → `shop/verify.get.ts`; the webhook also handles `BVSH-`. `server/utils/shop-order.ts` emails `NUXT_SHOP_EMAIL` (falls back to donations, then contact) once and the buyer a receipt once; gift lines are marked as donated to children (no delivery). "For yourself" orders need a delivery fee (admin → Settings); gifts are always payable. **`/shop/donate-an-item`**: offer an item (photos, receipt proof or why-not, pickup/drop-off location, WhatsApp, contact name; **items must be resellable**), same yup schema in browser and `server/api/shop/donate-item.post.ts` → `NUXT_DONATIONS_EMAIL` with photos/receipt attached. Delivery/returns policies are `TODO_CONTENT`. |
 | `features/site/donate` | `dn-` | `/donate`: **one-off Naira gifts are paid through Paystack** (button "Give"; `server/api/donate/checkout.post.ts`, references `BVDN-…`). **Monthly gifts are pledges** (button "Pledge", emailed; the server can still open a Paystack subscription, one plan per amount, but the page doesn't use it). The donor returns to `/donate/complete` (noindex), which verifies on our server (`donate/verify.get.ts`); the webhook also handles `BVDN-` references. `server/utils/donation.ts` sends the donations inbox one email and the donor one receipt per gift. Later monthly charges are only in the Paystack dashboard. **Other currencies are still pledges** (emailed, never charged) until Paystack approves USD; never fake a payment step. `?cause=<slug>` pre-selects a cause (applied after mount, because the page is prerendered). |
 | `features/site/legal` | `lg-` | Privacy, terms (plain-language **drafts**, flagged on the page) and `/credits`. |
 

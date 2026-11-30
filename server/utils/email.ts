@@ -45,6 +45,56 @@ export interface SiteEmail {
   /** Lets Bellvicks answer the visitor with a plain "Reply". */
   replyTo?: string;
   attachments?: EmailAttachment[];
+  /** What this email is about, for the email log (e.g. { type: "order", id: "BVSB-…" }). */
+  related?: EmailRelated;
+}
+
+export interface EmailRelated {
+  type: string;
+  id: string;
+}
+
+/**
+ * The email log (`email_outbox`, docs/backend-architecture.md §7.1): every send is recorded as
+ * sent (with Resend's id) or failed (with the reason), so staff can see it in the admin and a
+ * retry job can resend failures. Attachments are logged by name only (files live elsewhere).
+ * Never throws: logging must not break sending.
+ */
+async function logEmail(entry: {
+  inbox: Inbox | null;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+  attachments?: EmailAttachment[];
+  related?: EmailRelated;
+  resendId?: string;
+  error?: unknown;
+}) {
+  const failed = entry.error !== undefined;
+  await saveRecord("email_outbox", {
+    inbox: entry.inbox,
+    to_email: entry.to,
+    subject: entry.subject,
+    payload: {
+      html: entry.html,
+      text: entry.text,
+      reply_to: entry.replyTo ?? null,
+      attachments: (entry.attachments ?? []).map((a) => a.filename),
+    },
+    status: failed ? "failed" : "sent",
+    attempts: 1,
+    last_error: failed
+      ? String((entry.error as { data?: { message?: string }; message?: string })?.data?.message ??
+          (entry.error as { message?: string })?.message ?? entry.error).slice(0, 500)
+      : null,
+    resend_id: entry.resendId ?? null,
+    related_type: entry.related?.type ?? null,
+    related_id: entry.related?.id ?? null,
+    sent_at: failed ? null : new Date().toISOString(),
+    next_attempt_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  });
 }
 
 const escape = (s: string) =>
@@ -104,35 +154,35 @@ function render(email: SiteEmail) {
 /** Sends one email. Throws on failure, so callers can answer with a failure envelope. */
 export async function sendSiteEmail(email: SiteEmail): Promise<void> {
   const config = useRuntimeConfig();
-  const INBOXES: Record<Inbox, unknown> = {
-    storybook: config.storybookEmail,
-    volunteer: config.volunteerEmail,
-    mentor: config.mentorEmail,
-    partner: config.partnerEmail,
-    donations: config.donationsEmail,
-    shop: config.shopEmail || config.donationsEmail,
-    contact: config.contactEmail,
-  };
-  const to = String(INBOXES[email.inbox] || config.contactEmail || "");
+  // Admin → Settings decides, then the Vercel addresses (server/utils/site-settings.ts).
+  const to = await inboxAddress(email.inbox);
   if (!config.resendApiKey || !to) throw new Error("Email isn't set up");
 
   const { html, text } = render(email);
   const replyTo = safeReplyTo(email.replyTo);
   const attachments = safeAttachments(email.attachments);
-  await $fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${config.resendApiKey}` },
-    body: {
-      from: config.emailFrom,
-      to: [to],
-      subject: oneLine(email.subject, 250),
-      html,
-      text,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-      ...(attachments?.length ? { attachments } : {}),
-    },
-    timeout: 30_000,
-  });
+  const subject = oneLine(email.subject, 250);
+  const log = { inbox: email.inbox, to, subject, html, text, replyTo, attachments, related: email.related };
+  try {
+    const res = await $fetch<{ id?: string }>("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.resendApiKey}` },
+      body: {
+        from: config.emailFrom,
+        to: [to],
+        subject,
+        html,
+        text,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(attachments?.length ? { attachments } : {}),
+      },
+      timeout: 30_000,
+    });
+    await logEmail({ ...log, resendId: res?.id });
+  } catch (e) {
+    await logEmail({ ...log, error: e });
+    throw e;
+  }
 }
 
 /**
@@ -145,24 +195,33 @@ export async function sendCustomerEmail(email: {
   html: string;
   text: string;
   replyTo?: string;
+  related?: EmailRelated;
 }): Promise<void> {
   const config = useRuntimeConfig();
   const to = safeReplyTo(email.to); // same check: a plain email address
   if (!config.resendApiKey || !to) throw new Error("Email isn't set up, or no valid address");
   const replyTo = safeReplyTo(email.replyTo);
-  await $fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${config.resendApiKey}` },
-    body: {
-      from: config.emailFrom,
-      to: [to],
-      subject: oneLine(email.subject, 250),
-      html: email.html,
-      text: email.text,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-    },
-    timeout: 30_000,
-  });
+  const subject = oneLine(email.subject, 250);
+  const log = { inbox: null, to, subject, html: email.html, text: email.text, replyTo, related: email.related };
+  try {
+    const res = await $fetch<{ id?: string }>("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.resendApiKey}` },
+      body: {
+        from: config.emailFrom,
+        to: [to],
+        subject,
+        html: email.html,
+        text: email.text,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      },
+      timeout: 30_000,
+    });
+    await logEmail({ ...log, resendId: res?.id });
+  } catch (e) {
+    await logEmail({ ...log, error: e });
+    throw e;
+  }
 }
 
 export const escapeHtml = escape;

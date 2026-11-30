@@ -1,5 +1,5 @@
-import { giftBySlug, type GiftItem } from "../domain/gift-items";
-import { productBySlug } from "../domain/shop-products";
+import type { GiftItem } from "../domain/gift-items";
+import { checkLines } from "../domain/shop-checkout";
 import {
   MAX_BAG_LINES,
   MAX_LINE_QUANTITY,
@@ -26,9 +26,17 @@ export default function useBag() {
     if (ready.value) return;
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+      // Only well-formed lines; whether they're still sold is checked against the catalogue
+      // where it matters (useBagItems, and the server at checkout).
       if (Array.isArray(saved))
         lines.value = saved
-          .filter((l) => (l?.kind === "gift" ? giftBySlug(l.slug) : productBySlug(l?.slug)))
+          .filter(
+            (l) =>
+              l &&
+              typeof l.key === "string" &&
+              typeof l.slug === "string" &&
+              Number.isInteger(l.quantity),
+          )
           .slice(0, MAX_BAG_LINES);
     } catch {
       /* private mode or corrupt data: start empty */
@@ -56,7 +64,14 @@ export default function useBag() {
 
   function add(product: Product, options: { colour?: string; size?: string; quantity?: number }) {
     const key = ["self", product.slug, options.colour ?? "", options.size ?? ""].join("|");
-    put({ key, kind: "self", slug: product.slug, quantity: clamp(options.quantity ?? 1), colour: options.colour, size: options.size });
+    put({
+      key,
+      kind: "self",
+      slug: product.slug,
+      quantity: clamp(options.quantity ?? 1),
+      colour: options.colour,
+      size: options.size,
+    });
   }
   /** Give to a child: bought and donated, not for the buyer. */
   function addGift(gift: GiftItem, quantity = 1) {
@@ -69,28 +84,72 @@ export default function useBag() {
   }
   const remove = (key: string) => (lines.value = lines.value.filter((l) => l.key !== key));
   const setQuantity = (key: string, quantity: number) =>
-    (lines.value = lines.value.map((l) => (l.key === key ? { ...l, quantity: clamp(quantity) } : l)));
+    (lines.value = lines.value.map((l) =>
+      l.key === key ? { ...l, quantity: clamp(quantity) } : l,
+    ));
   const clear = () => (lines.value = []);
 
-  /** Lines with what they are, for display: products for yourself, gifts for a child. */
+  const count = computed(() => lines.value.reduce((n, l) => n + l.quantity, 0));
+
+  return { lines, count, ready, add, addGift, remove, setQuantity, clear };
+}
+
+/**
+ * The bag joined with the catalogue, for the bag and checkout pages: what each line is, its price,
+ * and `problems` for lines that can't be bought any more (sold out, no longer listed). Prices
+ * are only shown, never trusted: the server prices the order again.
+ */
+export function useBagItems() {
+  const bag = useBag();
+  const shop = useShopCatalogue();
+  const checked = computed(() =>
+    checkLines(
+      bag.lines.value.map((l) => ({ ...l, kind: l.kind ?? "self" })),
+      shop.catalogue.value,
+    ),
+  );
   const items = computed(() =>
-    lines.value.flatMap((line): BagItem[] => {
-      if (line.kind === "gift") {
-        const gift = giftBySlug(line.slug);
-        return gift
-          ? [{ ...line, kind: "gift" as const, name: gift.name, price: gift.price, gift, product: undefined, total: gift.price * line.quantity }]
-          : [];
-      }
-      const product = productBySlug(line.slug);
-      return product
-        ? [{ ...line, kind: "self" as const, name: product.name, price: product.price, product, gift: undefined, total: product.price * line.quantity }]
-        : [];
+    bag.lines.value.flatMap((line, n): BagItem[] => {
+      const p = checked.value.byLine[n];
+      if (!p) return [];
+      return [
+        {
+          key: line.key,
+          slug: line.slug,
+          kind: p.kind,
+          name: p.name,
+          price: p.price,
+          quantity: p.quantity,
+          total: p.total,
+          colour: p.colour,
+          size: p.size,
+          product: p.kind === "self" ? (shop.product(line.slug) ?? undefined) : undefined,
+          gift:
+            p.kind === "gift"
+              ? (shop.gifts.value.find((g) => g.slug === line.slug) ?? shop.kit.value ?? undefined)
+              : undefined,
+        },
+      ];
     }),
   );
-  const forYou = computed(() => items.value.filter((i) => i.kind === "self"));
-  const gifts = computed(() => items.value.filter((i) => i.kind === "gift"));
-  const count = computed(() => lines.value.reduce((n, l) => n + l.quantity, 0));
-  const subtotal = computed(() => items.value.reduce((n, i) => n + i.total, 0));
-
-  return { lines, items, forYou, gifts, count, subtotal, ready, add, addGift, remove, setQuantity, clear };
+  /** Lines in the bag that aren't shown in `items`. */
+  const unavailable = computed(() =>
+    bag.lines.value.filter((l) => !items.value.some((i) => i.key === l.key)),
+  );
+  return {
+    ...bag,
+    items,
+    priced: computed(() => checked.value.priced),
+    problems: computed(() => checked.value.problems),
+    unavailable,
+    /** Drops every line that can't be bought any more. */
+    removeUnavailable: () => unavailable.value.forEach((l) => bag.remove(l.key)),
+    forYou: computed(() => items.value.filter((i) => i.kind === "self")),
+    gifts: computed(() => items.value.filter((i) => i.kind === "gift")),
+    subtotal: computed(() => items.value.reduce((n, i) => n + i.total, 0)),
+    settings: shop.settings,
+    /** The catalogue has arrived AND the bag has loaded from this browser. */
+    ready: computed(() => bag.ready.value && shop.loaded.value),
+    catalogueError: shop.error,
+  };
 }

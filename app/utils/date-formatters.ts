@@ -29,3 +29,9 @@ export function toIsoDate(value: string | Date): string {
   const dt = parseToLuxonDate(value);
   return dt.isValid ? (dt.toISODate() ?? "") : "";
 }
+
+/** e.g. "30 Nov 2026, 14:05" (Lagos time). For the admin's lists and timelines. */
+export function formatDisplayDateTime(value: string | Date): string {
+  const dt = parseToLuxonDate(value);
+  return dt.isValid ? dt.toFormat("d LLL yyyy, HH:mm") : "";
+}

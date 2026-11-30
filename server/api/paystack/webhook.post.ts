@@ -35,6 +35,9 @@ export default defineEventHandler(async (event) => {
 
   // Only successful charges for our storybook orders (references we issued start with BVSB-).
   const reference = body.data?.reference ?? "";
+  // Every signed event is recorded once (payment_events: audit + repeat detection), in the
+  // background so Paystack still gets its quick 200.
+  if (reference) event.waitUntil(recordPaymentEvent(body.event ?? "unknown", reference, body));
   if (body.event === "charge.success" && reference.startsWith("BVSB-")) {
     // Answer Paystack straight away; verify and email in the background.
     event.waitUntil(

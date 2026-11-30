@@ -11,10 +11,30 @@
         </h1>
 
         <!-- Before the bag loads from this browser (keeps prerender and hydration in step) -->
-        <p v-if="!ready" class="mt-8 text-base-550">Loading your bag…</p>
+        <p v-if="catalogueError" role="alert" class="mt-8 rounded-2xl bg-coral-50 p-4 text-sm">
+          The shop couldn't load just now. Please refresh the page in a moment.
+        </p>
+        <p v-else-if="!ready" class="mt-8 text-base-550">Loading your bag…</p>
+
+        <div
+          v-if="ready && unavailable.length"
+          role="status"
+          class="mt-8 flex flex-wrap items-start gap-3 rounded-2xl bg-sun-100 p-4 text-sm text-base-900"
+        >
+          <NIcon name="info" class="mt-0.5 shrink-0 text-sun-600" />
+          <div class="min-w-0 flex-1">
+            <p class="font-bold">Some things in your bag can't be bought right now:</p>
+            <ul class="mt-1 list-disc pl-5">
+              <li v-for="(p, i) in problems" :key="i">{{ p }}</li>
+            </ul>
+          </div>
+          <NButton size="sm" variant="ghost" color="brand" @click="removeUnavailable">
+            Remove {{ unavailable.length === 1 ? "it" : "them" }}
+          </NButton>
+        </div>
 
         <NEmptyState
-          v-else-if="!items.length"
+          v-if="ready && !catalogueError && !items.length"
           icon="shoppingBag"
           tone="sun"
           title="Your bag is empty"
@@ -32,12 +52,15 @@
         </NEmptyState>
 
         <div
-          v-else
+          v-else-if="ready && items.length"
           class="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]"
         >
           <div class="flex flex-col gap-8">
             <section v-if="forYou.length" aria-labelledby="bag-self">
-              <h2 id="bag-self" class="flex items-center gap-2 text-sm font-bold tracking-widest text-base-600 uppercase">
+              <h2
+                id="bag-self"
+                class="flex items-center gap-2 text-sm font-bold tracking-widest text-base-600 uppercase"
+              >
                 <NIcon name="shoppingBag" /> For you
               </h2>
               <ul role="list" class="mt-3 flex flex-col gap-4">
@@ -45,7 +68,10 @@
               </ul>
             </section>
             <section v-if="gifts.length" aria-labelledby="bag-gift">
-              <h2 id="bag-gift" class="flex items-center gap-2 text-sm font-bold tracking-widest text-coral-700 uppercase">
+              <h2
+                id="bag-gift"
+                class="flex items-center gap-2 text-sm font-bold tracking-widest text-coral-700 uppercase"
+              >
                 <NIcon name="heart" weight="fill" /> Given to a child
               </h2>
               <p class="mt-1 text-sm text-base-600">
@@ -68,12 +94,14 @@
             </h2>
             <dl class="mt-4 grid gap-2 text-sm">
               <div class="flex justify-between">
-                <dt class="text-base-600">Items ({{ count }})</dt>
+                <dt class="text-base-600">Items ({{ itemCount }})</dt>
                 <dd class="font-bold">{{ formatMoney(subtotal) }}</dd>
               </div>
               <div class="flex justify-between">
                 <dt class="text-base-600">Delivery</dt>
-                <dd class="text-base-600">{{ forYou.length ? "Calculated at checkout" : "None: given to children" }}</dd>
+                <dd class="text-base-600">
+                  {{ forYou.length ? "Calculated at checkout" : "None: given to children" }}
+                </dd>
               </div>
               <div class="mt-2 flex justify-between border-t border-base-150 pt-3 text-base">
                 <dt class="font-bold">Subtotal</dt>
@@ -108,5 +136,16 @@ import { ROUTES } from "~/shared/site-routes";
 import { formatMoney } from "~/utils/format-money";
 import { SHOP_NAME } from "../../domain/shop-types";
 
-const { items, forYou, gifts, count, subtotal, ready } = useBag();
+const {
+  items,
+  forYou,
+  gifts,
+  subtotal,
+  ready,
+  unavailable,
+  problems,
+  removeUnavailable,
+  catalogueError,
+} = useBagItems();
+const itemCount = computed(() => items.value.reduce((n, i) => n + i.quantity, 0));
 </script>

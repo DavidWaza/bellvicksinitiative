@@ -31,7 +31,8 @@
           <p class="mt-3 text-base-600">
             We've received your gift of
             <strong class="text-base-900"
-              >{{ formatMoney(gift.amount) }}{{ gift.frequency === "monthly" ? " a month" : "" }}</strong
+              >{{ formatMoney(gift.amount)
+              }}{{ gift.frequency === "monthly" ? " a month" : "" }}</strong
             >
             for <strong class="text-base-900">{{ gift.target }}</strong>. We've emailed your receipt
             to <strong class="text-base-900">{{ gift.email }}</strong>.

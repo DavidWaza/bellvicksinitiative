@@ -4,13 +4,14 @@ import type { OrdersServicePort } from "../../ports/orders.port";
 /** REAL: our server's /api/admin/orders (as the signed-in staff member; RLS applies). */
 export default function useOrdersHttpAdapter(): OrdersServicePort {
   return {
-    list: (f, before) =>
+    list: (f) =>
       adminFetch<OrderPage>("/api/admin/orders", {
         query: {
           status: f.status || undefined,
           kind: f.kind || undefined,
           q: f.q || undefined,
-          before: before ?? undefined,
+          page: f.page,
+          pageSize: f.pageSize,
         },
       }),
     detail: (reference) =>

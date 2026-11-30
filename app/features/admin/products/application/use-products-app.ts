@@ -1,16 +1,20 @@
 import type { Ref } from "vue";
 import { MAX_PRODUCT_PHOTOS, type ProductInput, type PublishStatus } from "../domain/product-form";
+import type { PageAsk } from "~/shared/paging";
 import type { ProductFilters } from "../domain/product-types";
 import type { ProductsQueryPort } from "../ports/products.port";
 
 /** The products list, filtered. */
 export function useProductListApp(options: {
   deps: { queryPort: ProductsQueryPort };
-  filters: Ref<ProductFilters>;
+  ask: Ref<ProductFilters & PageAsk>;
 }) {
-  const query = options.deps.queryPort.useProducts(options.filters);
+  const query = options.deps.queryPort.useProducts(options.ask);
   return {
     products: computed(() => query.data.value?.products ?? []),
+    total: computed(() => query.data.value?.total ?? 0),
+    servedPage: computed(() => query.data.value?.page),
+    isFetching: query.isFetching,
     isLoading: query.isLoading,
     error: query.error,
   };

@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { PageInfo } from "~/shared/paging";
 import type { SubmissionStatus } from "./form-status";
 
 type Row = Database["public"]["Tables"]["form_submissions"]["Row"];
@@ -17,9 +18,8 @@ export type Submission = Pick<
   | "updated_at"
 >;
 
-export interface SubmissionPage {
+export interface SubmissionPage extends PageInfo {
   submissions: Submission[];
-  nextBefore: string | null;
 }
 
 export interface SubmissionFilters {

@@ -25,7 +25,7 @@
       Gifts and pledges from the Donate page appear here.
     </NEmptyState>
 
-    <ul v-else role="list" class="grid gap-3">
+    <ul v-else role="list" :class="cn('grid gap-3 transition-opacity', isFetching && 'opacity-60')">
       <li v-for="d in donations" :key="d.reference" class="rounded-2xl bg-base-0 p-4 shadow-soft">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
           <AdStatusBadge
@@ -66,11 +66,12 @@
         </div>
       </li>
     </ul>
-    <AdLoadMore
-      :has-more="hasMore"
-      :loading="loadingMore"
-      :count="donations.length"
-      @more="loadMore"
+    <AdPagination
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :loading="isFetching"
+      label="donations"
     />
   </div>
 </template>
@@ -104,8 +105,12 @@ const filters = computed<DonationFilters>(() => ({
   status: status.value as DonationStatus | "",
   kind: kind.value as DonationKind | "",
 }));
-const { donations, isLoading, error, hasMore, loadingMore, loadMore, moving, moveTo } =
-  useAdminDonations(filters);
+const { page, pageSize } = useAdminPaging(filters);
+const { donations, total, servedPage, isLoading, isFetching, error, moving, moveTo } =
+  useAdminDonations(
+    computed(() => ({ ...filters.value, page: page.value, pageSize: pageSize.value })),
+  );
+useServedPage(page, servedPage);
 
 async function onMove(reference: string, to: DonationStatus) {
   if (

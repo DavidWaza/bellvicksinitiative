@@ -21,7 +21,7 @@
       Offers from the shop's “Donate an item” page appear here.
     </NEmptyState>
 
-    <ul v-else role="list" class="grid gap-3">
+    <ul v-else role="list" :class="cn('grid gap-3 transition-opacity', isFetching && 'opacity-60')">
       <li v-for="o in offers" :key="o.id" class="rounded-2xl bg-base-0 shadow-soft">
         <details class="group" @toggle="onOpen(o.id, o.notes)">
           <summary
@@ -172,11 +172,12 @@
         </details>
       </li>
     </ul>
-    <AdLoadMore
-      :has-more="hasMore"
-      :loading="loadingMore"
-      :count="offers.length"
-      @more="loadMore"
+    <AdPagination
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :loading="isFetching"
+      label="offers"
     />
   </div>
 </template>
@@ -205,18 +206,22 @@ const status = ref(
   String(route.query.status ?? "") in OFFER_STATUS_LABELS ? String(route.query.status) : "",
 );
 const filters = computed<OfferFilters>(() => ({ status: status.value as OfferStatus | "" }));
+const { page, pageSize } = useAdminPaging(filters);
 const {
   offers,
+  total,
+  servedPage,
   isLoading,
+  isFetching,
   error,
-  hasMore,
-  loadingMore,
-  loadMore,
   busy,
   moveTo,
   saveNotes,
   makeProduct,
-} = useAdminItemOffers(filters);
+} = useAdminItemOffers(
+  computed(() => ({ ...filters.value, page: page.value, pageSize: pageSize.value })),
+);
+useServedPage(page, servedPage);
 
 const notes = reactive<Record<string, string>>({});
 const reasons = reactive<Record<string, string>>({});

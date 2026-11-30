@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { FormsQueryPort, FormsServicePort } from "../ports/forms.port";
 
 /** Query keys owned by this slice. */
@@ -9,12 +9,11 @@ const formKeys = {
 
 export function useFormsQueryAdapter(service: FormsServicePort): FormsQueryPort {
   return {
-    useSubmissions: (filters) =>
-      useInfiniteQuery({
-        queryKey: computed(() => formKeys.list({ ...filters.value })),
-        queryFn: ({ pageParam }) => service.list(filters.value, pageParam),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.nextBefore,
+    useSubmissions: (ask) =>
+      useQuery({
+        queryKey: computed(() => formKeys.list({ ...ask.value })),
+        queryFn: () => service.list(ask.value),
+        placeholderData: keepPreviousData,
         staleTime: 30_000,
       }),
     useUpdate: () => {

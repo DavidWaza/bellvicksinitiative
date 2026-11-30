@@ -1,22 +1,23 @@
 import type { Ref } from "vue";
 import type { OrderStatus } from "../domain/order-status";
+import type { PageAsk } from "~/shared/paging";
 import type { OrderFilters } from "../domain/order-types";
 import type { OrdersQueryPort } from "../ports/orders.port";
 
-/** Orders use cases: browse and filter (keyset pages), open one, move it on. */
+/** Orders use cases: browse and filter page by page, open one, move it on. */
 export function useOrderListApp(options: {
   deps: { queryPort: OrdersQueryPort };
-  filters: Ref<OrderFilters>;
+  ask: Ref<OrderFilters & PageAsk>;
 }) {
-  const query = options.deps.queryPort.useOrderList(options.filters);
-  const orders = computed(() => query.data.value?.pages.flatMap((p) => p.orders) ?? []);
+  const query = options.deps.queryPort.useOrderList(options.ask);
   return {
-    orders,
+    orders: computed(() => query.data.value?.orders ?? []),
+    total: computed(() => query.data.value?.total ?? 0),
+    /** The page the server actually returned. */
+    servedPage: computed(() => query.data.value?.page),
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     error: query.error,
-    hasMore: computed(() => Boolean(query.hasNextPage.value)),
-    loadingMore: query.isFetchingNextPage,
-    loadMore: () => query.fetchNextPage(),
   };
 }
 

@@ -1,15 +1,14 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { orderKeys } from "../infrastructure/order-keys";
 import type { OrdersQueryPort, OrdersServicePort } from "../ports/orders.port";
 
 export function useOrdersQueryAdapter(service: OrdersServicePort): OrdersQueryPort {
   return {
-    useOrderList: (filters) =>
-      useInfiniteQuery({
-        queryKey: computed(() => orderKeys.list({ ...filters.value })),
-        queryFn: ({ pageParam }) => service.list(filters.value, pageParam),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.nextBefore,
+    useOrderList: (ask) =>
+      useQuery({
+        queryKey: computed(() => orderKeys.list({ ...ask.value })),
+        queryFn: () => service.list(ask.value),
+        placeholderData: keepPreviousData, // the current page stays while the next one loads
         staleTime: 30_000,
       }),
     useOrderDetail: (reference) =>

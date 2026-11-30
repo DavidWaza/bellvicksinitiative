@@ -131,7 +131,7 @@ The plan is `docs/backend-architecture.md` (phases 0–7); setup steps are `supa
 - **Phase 2 (the admin) is in place at `/admin`** (client-rendered, never prerendered, indexed,
   framed or cached; see `routeRules`). Slices under `app/features/admin/` (`ad-` prefixes): `shell`
   (sign-in, layout nav), `overview`, `orders`, `forms`, `donations`, `activity`; shared bits in
-  `app/components/admin/` (`AdPageHeader`, `AdStatusBadge`, `AdLoadMore`), `app/utils/admin-fetch.ts`,
+  `app/components/admin/` (`AdPageHeader`, `AdStatusBadge`, `AdPagination`), `app/utils/admin-fetch.ts`,
   `app/utils/admin-routing.ts` (role → pages: **adding a role is a data change there**) and
   `app/middleware/admin.global.ts` (only touches `/admin`; sitemap/robots never gated).
   **Sign-in never touches Supabase from the browser:** `server/api/admin/auth/*` (password →
@@ -179,6 +179,12 @@ The plan is `docs/backend-architecture.md` (phases 0–7); setup steps are `supa
   owner can change inboxes** (server check + database policy, migration 900). AI covers remain an
   environment switch (`NUXT_PUBLIC_STORYBOOK_AI_COVERS`): it needs the OpenAI key and changes the
   consent wording on prerendered pages.
+- **Admin lists are page-numbered** (`<AdPagination>` + `useAdminPaging()`): the server answers one
+  page plus the total (`runPaged`/`readPaging` in `server/utils/paging.ts`, `{ count: "exact" }` +
+  `.range()`; a page past the end falls back to page 1). Page and page size live in the address
+  (`?page=2&pageSize=50`; the Activity page's emails use `emailPage`/`emailPageSize`); changing a
+  filter returns to page 1. Lists use `placeholderData: keepPreviousData` so the old page stays
+  while the next loads. New lists follow the same pattern (no "load more").
 - **Email reliability:** `server/api/cron/email-retry.get.ts` (Vercel Cron every 10 min, `vercel.json`;
   `Authorization: Bearer $CRON_SECRET`, read at run time) retries failed emails up to 5 times with
   backoff. `server/api/resend/webhook.post.ts` (Svix signature, `NUXT_RESEND_WEBHOOK_SECRET`) marks

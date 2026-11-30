@@ -5,9 +5,9 @@ import type { ItemOffersServicePort } from "../../ports/item-offers.port";
 export default function useItemOffersHttpAdapter(): ItemOffersServicePort {
   const url = (id: string) => `/api/admin/item-offers/${encodeURIComponent(id)}`;
   return {
-    list: (f, before) =>
+    list: (f) =>
       adminFetch<OfferPage>("/api/admin/item-offers", {
-        query: { status: f.status || undefined, before: before ?? undefined },
+        query: { status: f.status || undefined, page: f.page, pageSize: f.pageSize },
       }),
     update: (id, change) => adminFetch(url(id), { method: "PATCH", body: change }),
     convert: (id) => adminFetch(`${url(id)}/convert`, { method: "POST", timeout: 90_000 }),

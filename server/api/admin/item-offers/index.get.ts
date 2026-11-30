@@ -6,29 +6,26 @@ import {
 import { SHOP_MANAGERS } from "../../../../app/features/admin/products/domain/product-form";
 
 /**
- * GET /api/admin/item-offers?status=&before= — offers from "Donate an item", newest first, 20 a
- * page, each with its photos/receipt as signed links (5 minutes).
+ * GET /api/admin/item-offers?status=&page=&pageSize= — offers from "Donate an item", newest first,
+ * each with its photos/receipt as signed links (5 minutes).
  */
-const PAGE = 20;
-
 export default defineEventHandler(async (event) => {
   const staff = await requireStaff(event, SHOP_MANAGERS);
-  const q = getQuery(event);
-  const status = String(q.status ?? "");
-  const before = String(q.before ?? "");
+  const status = String(getQuery(event).status ?? "");
 
-  let query = staff.db
-    .from("item_donations")
-    .select(
-      "id, reference, status, item_name, contact_name, whatsapp, email, payload, decline_reason, notes, product_id, created_at, item_donation_files(kind, storage_path)",
-    )
-    .order("created_at", { ascending: false })
-    .limit(PAGE + 1);
-  if (status in OFFER_STATUS_LABELS) query = query.eq("status", status as OfferStatus);
-  if (before && !Number.isNaN(Date.parse(before))) query = query.lt("created_at", before);
-  const { data, error } = await query;
-  if (error) return apiFail("We couldn't load the offers just now.");
-  const rows = data.slice(0, PAGE);
+  const { rows, info, error } = await runPaged((from, to) => {
+    let query = staff.db
+      .from("item_donations")
+      .select(
+        "id, reference, status, item_name, contact_name, whatsapp, email, payload, decline_reason, notes, product_id, created_at, item_donation_files(kind, storage_path)",
+        { count: "exact" },
+      )
+      .order("created_at", { ascending: false })
+      .range(from, to);
+    if (status in OFFER_STATUS_LABELS) query = query.eq("status", status as OfferStatus);
+    return query;
+  }, readPaging(event));
+  if (error && error.code !== "PGRST103") return apiFail("We couldn't load the offers just now.");
 
   const paths = rows.flatMap((r) => r.item_donation_files.map((f) => f.storage_path));
   const { data: signed } = paths.length
@@ -55,5 +52,5 @@ export default defineEventHandler(async (event) => {
     })),
     createdAt: r.created_at,
   }));
-  return adminOk({ offers, nextBefore: data.length > PAGE ? rows[PAGE - 1]!.created_at : null });
+  return adminOk({ offers, ...info });
 });

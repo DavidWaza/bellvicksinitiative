@@ -1,10 +1,14 @@
-import type { InfiniteData, UseInfiniteQueryReturnType } from "@tanstack/vue-query";
-import type { ActivityPage } from "../domain/activity-types";
+import type { UseQueryReturnType } from "@tanstack/vue-query";
+import type { Ref } from "vue";
+import type { PageAsk } from "~/shared/paging";
+import type { ActivityPage, EmailPage } from "../domain/activity-types";
 
 export interface ActivityServicePort {
-  list: (before: string | null) => Promise<ActivityPage>;
+  changes: (ask: PageAsk) => Promise<ActivityPage>;
+  emails: (ask: PageAsk & { status: string }) => Promise<EmailPage>;
 }
 
 export interface ActivityQueryPort {
-  useActivity: () => UseInfiniteQueryReturnType<InfiniteData<ActivityPage, string | null>, Error>;
+  useChanges: (ask: Ref<PageAsk>) => UseQueryReturnType<ActivityPage, Error>;
+  useEmails: (ask: Ref<PageAsk & { status: string }>) => UseQueryReturnType<EmailPage, Error>;
 }

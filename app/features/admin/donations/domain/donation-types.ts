@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { PageInfo } from "~/shared/paging";
 import type { DonationKind, DonationStatus } from "./donation-status";
 
 type Row = Database["public"]["Tables"]["donations"]["Row"];
@@ -18,9 +19,8 @@ export type DonationRow = Pick<
   | "paid_at"
 > & { moves: DonationStatus[] };
 
-export interface DonationPage {
+export interface DonationPage extends PageInfo {
   donations: DonationRow[];
-  nextBefore: string | null;
 }
 
 export interface DonationFilters {

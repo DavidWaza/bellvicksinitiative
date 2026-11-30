@@ -1,22 +1,17 @@
-import type {
-  InfiniteData,
-  UseInfiniteQueryReturnType,
-  UseMutationReturnType,
-} from "@tanstack/vue-query";
+import type { UseMutationReturnType, UseQueryReturnType } from "@tanstack/vue-query";
 import type { Ref } from "vue";
+import type { PageAsk } from "~/shared/paging";
 import type { OfferChange, OfferFilters, OfferPage } from "../domain/offer-status";
 
 export interface ItemOffersServicePort {
-  list: (filters: OfferFilters, before: string | null) => Promise<OfferPage>;
+  list: (ask: OfferFilters & PageAsk) => Promise<OfferPage>;
   update: (id: string, change: OfferChange) => Promise<{ id: string }>;
   /** Makes a draft product from an accepted offer. */
   convert: (id: string) => Promise<{ productId: string; photos: number }>;
 }
 
 export interface ItemOffersQueryPort {
-  useOffers: (
-    filters: Ref<OfferFilters>,
-  ) => UseInfiniteQueryReturnType<InfiniteData<OfferPage, string | null>, Error>;
+  useOffers: (ask: Ref<OfferFilters & PageAsk>) => UseQueryReturnType<OfferPage, Error>;
   useUpdate: () => UseMutationReturnType<
     { id: string },
     Error,

@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { PageInfo } from "~/shared/paging";
 import type { OrderStatus } from "./order-status";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -17,9 +18,8 @@ export type OrderSummary = Pick<
   | "paid_at"
 >;
 
-export interface OrderPage {
+export interface OrderPage extends PageInfo {
   orders: OrderSummary[];
-  nextBefore: string | null;
 }
 
 export interface OrderFilters {

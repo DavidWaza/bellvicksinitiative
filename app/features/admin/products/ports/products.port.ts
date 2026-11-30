@@ -1,7 +1,8 @@
 import type { UseMutationReturnType, UseQueryReturnType } from "@tanstack/vue-query";
 import type { Ref } from "vue";
 import type { ProductInput, PublishStatus } from "../domain/product-form";
-import type { AdminProduct, AdminProductSummary, ProductFilters } from "../domain/product-types";
+import type { PageAsk } from "~/shared/paging";
+import type { AdminProduct, ProductFilters, ProductPage } from "../domain/product-types";
 
 /** Everything staff can do to a product, as one command (one mutation, one cache refresh rule). */
 export type ProductChange =
@@ -16,15 +17,13 @@ export type ProductChange =
 export type ProductChangeResult = AdminProduct | { id: string; warning?: string };
 
 export interface ProductsServicePort {
-  list: (filters: ProductFilters) => Promise<{ products: AdminProductSummary[] }>;
+  list: (ask: ProductFilters & PageAsk) => Promise<ProductPage>;
   get: (id: string) => Promise<AdminProduct>;
   change: (change: ProductChange) => Promise<ProductChangeResult>;
 }
 
 export interface ProductsQueryPort {
-  useProducts: (
-    filters: Ref<ProductFilters>,
-  ) => UseQueryReturnType<{ products: AdminProductSummary[] }, Error>;
+  useProducts: (ask: Ref<ProductFilters & PageAsk>) => UseQueryReturnType<ProductPage, Error>;
   useProduct: (id: () => string) => UseQueryReturnType<AdminProduct, Error>;
   useChange: () => UseMutationReturnType<ProductChangeResult, Error, ProductChange, unknown>;
 }

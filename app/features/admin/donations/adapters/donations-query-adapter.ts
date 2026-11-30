@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { DonationsQueryPort, DonationsServicePort } from "../ports/donations.port";
 
 /** Query keys owned by this slice. */
@@ -9,12 +9,11 @@ const donationKeys = {
 
 export function useDonationsQueryAdapter(service: DonationsServicePort): DonationsQueryPort {
   return {
-    useDonations: (filters) =>
-      useInfiniteQuery({
-        queryKey: computed(() => donationKeys.list({ ...filters.value })),
-        queryFn: ({ pageParam }) => service.list(filters.value, pageParam),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.nextBefore,
+    useDonations: (ask) =>
+      useQuery({
+        queryKey: computed(() => donationKeys.list({ ...ask.value })),
+        queryFn: () => service.list(ask.value),
+        placeholderData: keepPreviousData,
         staleTime: 30_000,
       }),
     useMove: () => {

@@ -1,14 +1,11 @@
-import type {
-  InfiniteData,
-  UseInfiniteQueryReturnType,
-  UseMutationReturnType,
-} from "@tanstack/vue-query";
+import type { UseMutationReturnType, UseQueryReturnType } from "@tanstack/vue-query";
 import type { Ref } from "vue";
+import type { PageAsk } from "~/shared/paging";
 import type { DonationStatus } from "../domain/donation-status";
 import type { DonationFilters, DonationPage } from "../domain/donation-types";
 
 export interface DonationsServicePort {
-  list: (filters: DonationFilters, before: string | null) => Promise<DonationPage>;
+  list: (ask: DonationFilters & PageAsk) => Promise<DonationPage>;
   move: (
     reference: string,
     status: DonationStatus,
@@ -16,9 +13,7 @@ export interface DonationsServicePort {
 }
 
 export interface DonationsQueryPort {
-  useDonations: (
-    filters: Ref<DonationFilters>,
-  ) => UseInfiniteQueryReturnType<InfiniteData<DonationPage, string | null>, Error>;
+  useDonations: (ask: Ref<DonationFilters & PageAsk>) => UseQueryReturnType<DonationPage, Error>;
   useMove: () => UseMutationReturnType<
     { reference: string; status: DonationStatus },
     Error,

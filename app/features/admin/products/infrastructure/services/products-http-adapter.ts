@@ -1,4 +1,4 @@
-import type { AdminProduct, AdminProductSummary } from "../../domain/product-types";
+import type { AdminProduct, ProductPage } from "../../domain/product-types";
 import type { ProductChangeResult, ProductsServicePort } from "../../ports/products.port";
 
 /** REAL: our server's /api/admin/products (as the signed-in staff member). */
@@ -6,8 +6,13 @@ export default function useProductsHttpAdapter(): ProductsServicePort {
   const url = (id: string) => `/api/admin/products/${encodeURIComponent(id)}`;
   return {
     list: (f) =>
-      adminFetch<{ products: AdminProductSummary[] }>("/api/admin/products", {
-        query: { status: f.status || undefined, q: f.q || undefined },
+      adminFetch<ProductPage>("/api/admin/products", {
+        query: {
+          status: f.status || undefined,
+          q: f.q || undefined,
+          page: f.page,
+          pageSize: f.pageSize,
+        },
       }),
     get: (id) => adminFetch<AdminProduct>(url(id)),
     change: (c): Promise<ProductChangeResult> => {

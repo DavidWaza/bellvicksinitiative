@@ -4,12 +4,13 @@ import type { DonationsServicePort } from "../../ports/donations.port";
 /** REAL: our server's /api/admin/donations (as the signed-in staff member). */
 export default function useDonationsHttpAdapter(): DonationsServicePort {
   return {
-    list: (f, before) =>
+    list: (f) =>
       adminFetch<DonationPage>("/api/admin/donations", {
         query: {
           status: f.status || undefined,
           kind: f.kind || undefined,
-          before: before ?? undefined,
+          page: f.page,
+          pageSize: f.pageSize,
         },
       }),
     move: (reference, status) =>

@@ -104,6 +104,14 @@
         </tbody>
       </table>
     </div>
+    <AdPagination
+      v-if="products.length"
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :loading="isFetching"
+      label="products"
+    />
   </div>
 </template>
 
@@ -135,5 +143,9 @@ const filters = computed<ProductFilters>(() => ({
   status: status.value as PublishStatus | "",
   q: debounced.value,
 }));
-const { products, isLoading, error } = useAdminProducts(filters);
+const { page, pageSize } = useAdminPaging(filters);
+const { products, total, servedPage, isLoading, isFetching, error } = useAdminProducts(
+  computed(() => ({ ...filters.value, page: page.value, pageSize: pageSize.value })),
+);
+useServedPage(page, servedPage);
 </script>

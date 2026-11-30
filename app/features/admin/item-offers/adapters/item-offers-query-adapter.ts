@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { ItemOffersQueryPort, ItemOffersServicePort } from "../ports/item-offers.port";
 
 /** Query keys owned by this slice. */
@@ -9,12 +9,11 @@ const offerKeys = {
 
 export function useItemOffersQueryAdapter(service: ItemOffersServicePort): ItemOffersQueryPort {
   return {
-    useOffers: (filters) =>
-      useInfiniteQuery({
-        queryKey: computed(() => offerKeys.list({ ...filters.value })),
-        queryFn: ({ pageParam }) => service.list(filters.value, pageParam),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.nextBefore,
+    useOffers: (ask) =>
+      useQuery({
+        queryKey: computed(() => offerKeys.list({ ...ask.value })),
+        queryFn: () => service.list(ask.value),
+        placeholderData: keepPreviousData,
         // Photo links expire after 5 minutes: refresh before they do.
         staleTime: 60_000,
         refetchInterval: 4 * 60_000,

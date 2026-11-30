@@ -29,7 +29,7 @@
       New submissions from the website's forms appear here.
     </NEmptyState>
 
-    <ul v-else role="list" class="grid gap-3">
+    <ul v-else role="list" :class="cn('grid gap-3 transition-opacity', isFetching && 'opacity-60')">
       <li v-for="s in submissions" :key="s.id" class="rounded-2xl bg-base-0 shadow-soft">
         <details class="group" @toggle="onOpen(s.id, s.notes)">
           <summary
@@ -87,11 +87,12 @@
         </details>
       </li>
     </ul>
-    <AdLoadMore
-      :has-more="hasMore"
-      :loading="loadingMore"
-      :count="submissions.length"
-      @more="loadMore"
+    <AdPagination
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :loading="isFetching"
+      label="submissions"
     />
   </div>
 </template>
@@ -124,17 +125,21 @@ const filters = computed<SubmissionFilters>(() => ({
   form: form.value,
   status: status.value as SubmissionStatus | "",
 }));
+const { page, pageSize } = useAdminPaging(filters);
 const {
   submissions,
+  total,
+  servedPage,
   isLoading,
+  isFetching,
   error,
-  hasMore,
-  loadingMore,
-  loadMore,
   saving,
   setStatus,
   saveNotes,
-} = useAdminForms(filters);
+} = useAdminForms(
+  computed(() => ({ ...filters.value, page: page.value, pageSize: pageSize.value })),
+);
+useServedPage(page, servedPage);
 
 const notes = reactive<Record<string, string>>({});
 function onOpen(id: string, current: string) {

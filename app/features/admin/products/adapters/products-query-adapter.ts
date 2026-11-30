@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { ProductsQueryPort, ProductsServicePort } from "../ports/products.port";
 
 /** Query keys owned by this slice. */
@@ -10,10 +10,11 @@ const productKeys = {
 
 export function useProductsQueryAdapter(service: ProductsServicePort): ProductsQueryPort {
   return {
-    useProducts: (filters) =>
+    useProducts: (ask) =>
       useQuery({
-        queryKey: computed(() => productKeys.list({ ...filters.value })),
-        queryFn: () => service.list(filters.value),
+        queryKey: computed(() => productKeys.list({ ...ask.value })),
+        queryFn: () => service.list(ask.value),
+        placeholderData: keepPreviousData,
         staleTime: 30_000,
       }),
     useProduct: (id) =>

@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { PageInfo } from "~/shared/paging";
 
 /**
  * Item offers ("Donate an item" on the shop) and the moves staff may make. Shared by the admin
@@ -99,9 +100,8 @@ export interface ItemOffer {
   createdAt: string;
 }
 
-export interface OfferPage {
+export interface OfferPage extends PageInfo {
   offers: ItemOffer[];
-  nextBefore: string | null;
 }
 
 export interface OfferChange {

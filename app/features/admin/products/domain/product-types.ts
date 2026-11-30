@@ -1,3 +1,4 @@
+import type { PageInfo } from "~/shared/paging";
 import type { ProductCategory, PublishStatus } from "./product-form";
 
 /** One row of the products list. */
@@ -60,4 +61,8 @@ export interface AdminProduct {
 export interface ProductFilters {
   status: PublishStatus | "";
   q: string;
+}
+
+export interface ProductPage extends PageInfo {
+  products: AdminProductSummary[];
 }

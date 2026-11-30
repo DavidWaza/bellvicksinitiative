@@ -1,10 +1,14 @@
-import type { ActivityPage } from "../../domain/activity-types";
+import type { ActivityPage, EmailPage } from "../../domain/activity-types";
 import type { ActivityServicePort } from "../../ports/activity.port";
 
 /** REAL: our server's /api/admin/activity (owners and admins only). */
 export default function useActivityHttpAdapter(): ActivityServicePort {
   return {
-    list: (before) =>
-      adminFetch<ActivityPage>("/api/admin/activity", { query: { before: before ?? undefined } }),
+    changes: ({ page, pageSize }) =>
+      adminFetch<ActivityPage>("/api/admin/activity", { query: { page, pageSize } }),
+    emails: ({ page, pageSize, status }) =>
+      adminFetch<EmailPage>("/api/admin/activity/emails", {
+        query: { page, pageSize, status: status || undefined },
+      }),
   };
 }

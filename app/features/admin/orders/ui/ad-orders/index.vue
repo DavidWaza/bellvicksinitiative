@@ -29,7 +29,15 @@
       Orders appear here as soon as a customer starts checkout.
     </NEmptyState>
 
-    <div v-else class="overflow-x-auto rounded-2xl bg-base-0 shadow-soft">
+    <div
+      v-else
+      :class="
+        cn(
+          'overflow-x-auto rounded-2xl bg-base-0 shadow-soft transition-opacity',
+          isFetching && 'opacity-60',
+        )
+      "
+    >
       <table class="w-full min-w-176 text-left text-sm">
         <thead class="border-b border-base-150 text-xs tracking-wider text-base-550 uppercase">
           <tr>
@@ -74,11 +82,12 @@
         </tbody>
       </table>
     </div>
-    <AdLoadMore
-      :has-more="hasMore"
-      :loading="loadingMore"
-      :count="orders.length"
-      @more="loadMore"
+    <AdPagination
+      v-model:page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :loading="isFetching"
+      label="orders"
     />
   </div>
 </template>
@@ -124,5 +133,9 @@ const filters = computed<OrderFilters>(() => ({
   kind: kind.value as OrderFilters["kind"],
   q: debounced.value,
 }));
-const { orders, isLoading, error, hasMore, loadingMore, loadMore } = useAdminOrders(filters);
+const { page, pageSize } = useAdminPaging(filters);
+const { orders, total, servedPage, isLoading, isFetching, error } = useAdminOrders(
+  computed(() => ({ ...filters.value, page: page.value, pageSize: pageSize.value })),
+);
+useServedPage(page, servedPage);
 </script>

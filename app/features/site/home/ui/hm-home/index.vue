@@ -1,6 +1,6 @@
 <template>
   <div v-if="content">
-    <hm-home-hero :hero="content.hero" />
+    <hm-home-hero :hero="content.hero" :has-causes="visible.causes" />
     <LazyHmHomePartners hydrate-on-visible :partners="content.partners" />
     <LazyHmHomeValues hydrate-on-visible :values="content.values" />
     <LazyHmHomeImpact hydrate-on-visible v-if="visible.impact" :stats="content.impact" />

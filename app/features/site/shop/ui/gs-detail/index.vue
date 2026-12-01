@@ -232,6 +232,8 @@ import {
   type Product,
 } from "../../domain/shop-types";
 
+const showPlaceholders = useShowPlaceholders();
+
 const props = defineProps<{ product: Product }>();
 const bag = useBag();
 const { products } = useShopCatalogue();
@@ -310,7 +312,7 @@ const POLICIES = (
     { title: "Delivery", icon: "truck", content: SHOP_POLICIES.delivery },
     { title: "Returns", icon: "returns", content: SHOP_POLICIES.returns },
   ] satisfies { title: string; icon: IconName; content: unknown }[]
-).filter((p) => import.meta.dev || isReal(p.content));
+).filter((p) => showPlaceholders || isReal(p.content));
 
 /** Same category first, then the rest; never the product itself. */
 const related = computed(() =>

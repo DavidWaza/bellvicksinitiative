@@ -55,75 +55,93 @@
       <NContainer>
         <gs-shop-switch current="gift" />
 
-        <div class="mt-12">
-          <NEyebrow tone="coral">School items</NEyebrow>
-          <h2
-            id="gifts-title"
-            class="font-display mt-3 text-3xl font-semibold text-forest-900 md:text-4xl"
-          >
-            What would you like to give?
-          </h2>
-          <p class="mt-2 max-w-2xl text-base-600">
-            Prices are per child, from our Back to School list. Choose how many children to give to.
-          </p>
-        </div>
-
-        <!-- The full kit, featured -->
-        <article
-          v-if="kit"
-          class="mt-8 grid items-center gap-6 rounded-3xl bg-forest-900 p-6 text-base-0 sm:p-8 md:grid-cols-[auto_1fr_auto]"
-        >
-          <NIconBlob :icon="kit.icon" tone="sun" class="size-20" />
-          <div>
-            <p class="font-hand text-2xl text-sun-100">Best way to help</p>
-            <h3 class="font-display text-2xl font-semibold">{{ kit.name }}</h3>
-            <p class="mt-1 text-mint-100">{{ kit.blurb }}</p>
-          </div>
-          <div class="flex flex-col items-start gap-3 md:items-end">
-            <p class="text-3xl font-bold">
-              {{ formatMoney(kit.price)
-              }}<span class="text-base font-normal text-mint-100"> / child</span>
+        <!-- Items come from the admin (Give to a child); none yet = a short note instead. -->
+        <template v-if="gifts.length">
+          <div class="mt-12">
+            <NEyebrow tone="coral">School items</NEyebrow>
+            <h2
+              id="gifts-title"
+              class="font-display mt-3 text-3xl font-semibold text-forest-900 md:text-4xl"
+            >
+              What would you like to give?
+            </h2>
+            <p class="mt-2 max-w-2xl text-base-600">
+              Prices are per child, from our Back to School list. Choose how many children to give
+              to.
             </p>
-            <gs-give-picker :gift="kit" dark />
           </div>
-        </article>
 
-        <!-- Single items -->
-        <ul role="list" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <li v-for="g in gifts" :key="g.slug">
-            <article class="flex h-full flex-col rounded-3xl bg-base-0 p-5 shadow-soft">
-              <div class="flex items-start gap-4">
-                <div
-                  :class="
-                    cn(
-                      'grid size-16 shrink-0 place-items-center rounded-2xl',
-                      TONE_CLASSES[g.tone].soft,
-                    )
-                  "
-                >
-                  <NIcon
-                    :name="g.icon"
-                    weight="duotone"
-                    size="2.25rem"
-                    :class="TONE_CLASSES[g.tone].ink"
-                  />
+          <!-- The full kit, featured -->
+          <article
+            v-if="kit"
+            class="mt-8 grid items-center gap-6 rounded-3xl bg-forest-900 p-6 text-base-0 sm:p-8 md:grid-cols-[auto_1fr_auto]"
+          >
+            <NIconBlob :icon="kit.icon" tone="sun" class="size-20" />
+            <div>
+              <p class="font-hand text-2xl text-sun-100">Best way to help</p>
+              <h3 class="font-display text-2xl font-semibold">{{ kit.name }}</h3>
+              <p class="mt-1 text-mint-100">{{ kit.blurb }}</p>
+            </div>
+            <div class="flex flex-col items-start gap-3 md:items-end">
+              <p class="text-3xl font-bold">
+                {{ formatMoney(kit.price)
+                }}<span class="text-base font-normal text-mint-100"> / child</span>
+              </p>
+              <gs-give-picker :gift="kit" dark />
+            </div>
+          </article>
+
+          <!-- Single items -->
+          <ul role="list" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <li v-for="g in gifts" :key="g.slug">
+              <article class="flex h-full flex-col rounded-3xl bg-base-0 p-5 shadow-soft">
+                <div class="flex items-start gap-4">
+                  <div
+                    :class="
+                      cn(
+                        'grid size-16 shrink-0 place-items-center rounded-2xl',
+                        TONE_CLASSES[g.tone].soft,
+                      )
+                    "
+                  >
+                    <NIcon
+                      :name="g.icon"
+                      weight="duotone"
+                      size="2.25rem"
+                      :class="TONE_CLASSES[g.tone].ink"
+                    />
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="font-display text-lg font-semibold text-forest-900">{{ g.name }}</h3>
+                    <p v-if="g.quantity && g.quantity !== '1'" class="text-sm text-base-550">
+                      {{ g.quantity }}
+                    </p>
+                    <p class="mt-1 font-bold text-base-900">
+                      {{ formatMoney(g.price) }}
+                      <span class="text-sm font-normal text-base-550">/ child</span>
+                    </p>
+                  </div>
                 </div>
-                <div class="min-w-0">
-                  <h3 class="font-display text-lg font-semibold text-forest-900">{{ g.name }}</h3>
-                  <p v-if="g.quantity && g.quantity !== '1'" class="text-sm text-base-550">
-                    {{ g.quantity }}
-                  </p>
-                  <p class="mt-1 font-bold text-base-900">
-                    {{ formatMoney(g.price) }}
-                    <span class="text-sm font-normal text-base-550">/ child</span>
-                  </p>
-                </div>
-              </div>
-              <p class="mt-3 text-sm text-base-600">{{ g.blurb }}</p>
-              <div class="mt-auto pt-4"><gs-give-picker :gift="g" /></div>
-            </article>
-          </li>
-        </ul>
+                <p class="mt-3 text-sm text-base-600">{{ g.blurb }}</p>
+                <div class="mt-auto pt-4"><gs-give-picker :gift="g" /></div>
+              </article>
+            </li>
+          </ul>
+        </template>
+        <NEmptyState
+          v-else
+          icon="gift"
+          tone="coral"
+          title="School items are being added"
+          class="mt-12"
+        >
+          The list of school items you can give is on its way. You can still help a child today.
+          <template #actions>
+            <NButton :to="ROUTES.donate" color="coral">
+              <NIcon name="heart" weight="fill" /> Make a donation
+            </NButton>
+          </template>
+        </NEmptyState>
 
         <p class="mt-8 flex items-start gap-2 text-sm text-base-600">
           <NIcon name="info" class="mt-0.5 shrink-0 text-sky-700" />

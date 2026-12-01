@@ -58,10 +58,13 @@ number are entered by staff in the admin (Phase 6). Until they are, they're `TOD
   homepage's fixed copy lives in `features/site/home/infrastructure/home-copy.ts`; what staff edit
   is filled in from `GET /api/public/content` (`server/utils/site-content.ts`, shape in
   `shared/site-content.ts`) by each slice's HTTP adapter.
-- Render through `<NTodo :content="x" label="…">`. In dev that's a dashed outline with a
-  "content needed" tag; in production it's the `fallback` slot (default: nothing).
-- Whole sections that would only show placeholders (impact, story, news, testimonials) are hidden
-  in production by `domain/home-sections.ts` (`resolveHomeVisibility`). **Hide sections there, in
+- Render through `<NTodo :content="x" label="…">`: the `fallback` slot (default: nothing) until
+  the content is real. **No data, no section, in development too** (the owner asked for it): the
+  dashed "content needed" / "photo needed" placeholders appear ONLY in development with
+  `NUXT_PUBLIC_SHOW_PLACEHOLDERS=1` (`useShowPlaceholders()`; never in production). Use that
+  composable, never `import.meta.dev`, for anything placeholder-related.
+- Whole sections with no real content (causes, impact, story, news, testimonials, the About team)
+  are hidden by `domain/home-sections.ts` (`resolveHomeVisibility`) and its siblings. **Hide sections there, in
   the application layer, not with ad-hoc `v-if`s in templates.**
 - **Photos:** every image is a slot resolved by `photo(slot, stockKey, alt)` in
   `shared/photos.ts`. Until a real Bellvicks photo exists, the slot shows a **free Unsplash stock

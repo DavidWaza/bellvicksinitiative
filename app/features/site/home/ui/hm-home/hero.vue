@@ -24,14 +24,15 @@
           >
             <NIcon name="heart" weight="fill" /> Send Relief
           </NButton>
+          <!-- Jumps to the causes below; with none published yet, to what we do instead. -->
           <NButton
-            to="#causes"
+            :to="hasCauses ? '#causes' : ROUTES.whatWeDo"
             size="lg"
             variant="ghost"
             color="brand"
             class="h-12 px-3 text-sm min-[360px]:px-4 min-[360px]:text-[0.9375rem] sm:h-14 sm:px-8 sm:text-lg"
           >
-            See our causes
+            {{ hasCauses ? "See our causes" : "See what we do" }}
             <NIcon
               name="play"
               weight="fill"
@@ -105,5 +106,5 @@
 import { ROUTES } from "~/shared/site-routes";
 import type { HomeHero } from "../../domain/home-types";
 
-defineProps<{ hero: HomeHero }>();
+defineProps<{ hero: HomeHero; hasCauses: boolean }>();
 </script>

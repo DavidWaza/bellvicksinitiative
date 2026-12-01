@@ -157,11 +157,16 @@
           {{
             error
               ? "Please refresh the page in a moment."
-              : "Our shelves are being stocked with goods from generous donors. Check back soon, or give a school item to a child today."
+              : gifts.length
+                ? "Our shelves are being stocked with goods from generous donors. Check back soon, or give a school item to a child today."
+                : "Our shelves are being stocked with goods from generous donors. Check back soon."
           }}
           <template #actions>
-            <NButton :to="ROUTES.shopGive" color="coral">
+            <NButton v-if="gifts.length" :to="ROUTES.shopGive" color="coral">
               <NIcon name="heart" weight="fill" /> Give to a child
+            </NButton>
+            <NButton v-else :to="ROUTES.donate" color="coral">
+              <NIcon name="heart" weight="fill" /> Make a donation
             </NButton>
           </template>
         </NEmptyState>
@@ -219,7 +224,7 @@ import {
   type ShopSort,
 } from "../../domain/shop-types";
 
-const { products, error } = useShopCatalogue();
+const { products, gifts, error } = useShopCatalogue();
 
 const FILTERS: { value: ShopCategory | "all"; label: string; icon?: IconName }[] = [
   { value: "all", label: "All" },

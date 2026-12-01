@@ -167,6 +167,10 @@ export default defineNuxtConfig({
       // Prices, delivery fees, delivery time and AI-cover limits are NOT here: they're set in
       // the admin (Settings, table `settings`, app/shared/site-settings.ts), no redeploy needed.
       siteUrl: SITE_URL,
+      // Development only: "1" shows the dashed "content needed" / "photo needed" placeholders and
+      // the sections that would hold them. Off by default, so a local copy looks like the live site
+      // (empty sections hidden). Never has any effect in production (useShowPlaceholders).
+      showPlaceholders: process.env.NUXT_PUBLIC_SHOW_PLACEHOLDERS === "1",
       // Set once a real 1200×630 social image exists, e.g. "/images/og/default.jpg".
       ogImage: process.env.NUXT_PUBLIC_OG_IMAGE ?? "/brand/og-image.png",
     },

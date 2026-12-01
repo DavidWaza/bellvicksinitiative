@@ -87,7 +87,8 @@ const resolved = computed(() => ({
   consent: props.image?.consent ?? props.consent,
 }));
 
-const isDev = import.meta.dev;
+// "photo needed" tags and consent-pending photos only with placeholders on (useShowPlaceholders).
+const isDev = useShowPlaceholders();
 const available = computed(() => Boolean(resolved.value.src));
 const showPhoto = computed(
   () => available.value && (isDev || resolved.value.consent !== "pending"),

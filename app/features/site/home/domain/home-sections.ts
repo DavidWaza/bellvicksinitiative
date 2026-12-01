@@ -2,9 +2,9 @@ import { isReal } from "~/shared/todo-content";
 import type { HomeContent } from "./home-types";
 
 /**
- * `hasRealContent` per section. Sections that would otherwise publish placeholders are hidden in
- * production here, in one place — never with scattered `v-if`s in templates. `showPlaceholders`
- * (true in dev) keeps every section visible so designers can see the dashed "content needed" slots.
+ * `hasRealContent` per section. Sections that would otherwise show placeholders are hidden here, in
+ * one place — never with scattered `v-if`s in templates. `showPlaceholders` (development with
+ * NUXT_PUBLIC_SHOW_PLACEHOLDERS=1 only) keeps them visible with their dashed "content needed" slots.
  */
 // The admin explains this story rule to staff (admin/content/domain/content-forms.ts,
 // storyMissing): keep them in step.

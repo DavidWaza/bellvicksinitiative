@@ -6,7 +6,7 @@ import useAboutServiceHttpAdapter from "../infrastructure/services/about-service
 export default function useAbout() {
   const app = useAboutApp({
     deps: { queryPort: useAboutQueryAdapter(useAboutServiceHttpAdapter()) },
-    showPlaceholders: import.meta.dev,
+    showPlaceholders: useShowPlaceholders(),
   });
   onServerPrefetch(async () => {
     await app.suspense();

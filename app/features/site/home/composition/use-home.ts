@@ -5,7 +5,7 @@ import useHomeApp from "../application/use-home-app";
  * cache is dehydrated into the payload and hydrated on the client — no `<client-only>` needed.
  */
 export default function useHome() {
-  const app = useHomeApp({ deps: useHomeDeps(), showPlaceholders: import.meta.dev });
+  const app = useHomeApp({ deps: useHomeDeps(), showPlaceholders: useShowPlaceholders() });
 
   onServerPrefetch(async () => {
     await app.suspense();

@@ -7,7 +7,7 @@ const deps = () => ({ queryPort: useNewsQueryAdapter(useNewsServiceHttpAdapter()
 
 /** THE SWAP POINT is `deps` above (posts come from the admin, Phase 6). Prefetched on the server. */
 export default function useNews(kind: PostKind) {
-  const app = useNewsApp({ deps: deps(), kind, showPlaceholders: import.meta.dev });
+  const app = useNewsApp({ deps: deps(), kind, showPlaceholders: useShowPlaceholders() });
   onServerPrefetch(async () => {
     await app.suspense();
   });

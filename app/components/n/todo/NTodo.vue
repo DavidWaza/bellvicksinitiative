@@ -26,9 +26,9 @@ import type { HTMLAttributes } from "vue";
 import { isReal } from "~/shared/todo-content";
 
 /**
- * The `TODO_CONTENT` convention. Real content renders the default slot. Otherwise: a dashed
- * outline with a "content needed" tag in dev, and the `fallback` slot (default: nothing) in
- * production. Dev/prod is a build-time constant, so SSR and hydration always agree.
+ * The `TODO_CONTENT` convention. Real content renders the default slot. Otherwise the `fallback`
+ * slot (default: nothing), or, in development with NUXT_PUBLIC_SHOW_PLACEHOLDERS=1, a dashed
+ * outline with a "content needed" tag (useShowPlaceholders).
  */
 const props = defineProps<{
   content: unknown;
@@ -37,5 +37,5 @@ const props = defineProps<{
   class?: HTMLAttributes["class"];
 }>();
 
-const isDev = import.meta.dev;
+const isDev = useShowPlaceholders();
 </script>

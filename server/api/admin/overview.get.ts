@@ -25,7 +25,12 @@ export default defineEventHandler(async (event) => {
       count(db.from("orders").select("id", head).eq("status", "pending")),
       count(db.from("form_submissions").select("id", head).eq("status", "new")),
       count(db.from("donations").select("id", head).eq("status", "pledged")),
-      count(db.from("item_donations").select("id", head).eq("status", "new")),
+      // Every offer still needing someone: reviewed, collected or put on sale (counted per stage).
+      db
+        .from("item_donations")
+        .select("status")
+        .in("status", ["new", "reviewing", "accepted", "collected"])
+        .limit(5000),
       count(db.from("email_outbox").select("id", head).eq("status", "failed")),
       db
         .from("orders")
@@ -35,6 +40,8 @@ export default defineEventHandler(async (event) => {
     ]);
 
   const canSeeOrders = !paidWeek.error;
+  const stage = (st: string) =>
+    offers.error ? null : (offers.data ?? []).filter((o) => o.status === st).length;
   return adminOk({
     role: staff.role,
     name: staff.name,
@@ -46,7 +53,14 @@ export default defineEventHandler(async (event) => {
     awaitingPayment: pendingOrders,
     newForms,
     pledgesToFollowUp: pledges,
-    itemOffersToReview: offers,
+    itemOffers: offers.error
+      ? null
+      : {
+          new: stage("new") ?? 0,
+          reviewing: stage("reviewing") ?? 0,
+          accepted: stage("accepted") ?? 0,
+          collected: stage("collected") ?? 0,
+        },
     failedEmails,
     recentOrders: recent.error ? [] : (recent.data ?? []),
   });

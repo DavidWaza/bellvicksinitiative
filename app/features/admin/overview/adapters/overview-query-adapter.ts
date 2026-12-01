@@ -7,6 +7,6 @@ const overviewKey = ["admin", "overview"] as const;
 export function useOverviewQueryAdapter(service: OverviewServicePort): OverviewQueryPort {
   return {
     useOverview: () =>
-      useQuery({ queryKey: overviewKey, queryFn: () => service.get(), staleTime: 30_000 }),
+      useQuery({ queryKey: overviewKey, queryFn: () => service.get(), ...ADMIN_LIVE }),
   };
 }

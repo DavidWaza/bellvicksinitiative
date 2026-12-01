@@ -70,10 +70,27 @@
             icon="gift"
             tone="sun"
             label="Item offers to review"
-            :value="overview.itemOffersToReview"
+            :value="offers ? offers.new + offers.reviewing : null"
             to="/admin/item-offers?status=new"
           >
-            Donated goods offered to the shop
+            <template v-if="offers && offers.new + offers.reviewing"
+              >{{ offers.new }} new, {{ offers.reviewing }} being reviewed</template
+            >
+            <template v-else>Donated goods offered to the shop</template>
+          </ad-overview-card>
+        </li>
+        <li v-if="show.offers.value">
+          <ad-overview-card
+            icon="shop"
+            tone="mint"
+            label="Donated items to put on sale"
+            :value="offers ? offers.accepted + offers.collected : null"
+            :to="`/admin/item-offers?status=${offers && !offers.collected && offers.accepted ? 'accepted' : 'collected'}`"
+          >
+            <template v-if="offers && offers.accepted + offers.collected"
+              >{{ offers.accepted }} to collect, {{ offers.collected }} ready to list</template
+            >
+            <template v-else>Accepted offers waiting for the shop</template>
           </ad-overview-card>
         </li>
         <li v-if="show.emails.value">
@@ -123,4 +140,5 @@ import { formatDisplayDateTime } from "~/utils/date-formatters";
 import { formatMoney } from "~/utils/format-money";
 
 const { overview, isLoading, error, show } = useAdminOverview();
+const offers = computed(() => overview.value?.itemOffers ?? null);
 </script>

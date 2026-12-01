@@ -9,13 +9,13 @@ export function useOrdersQueryAdapter(service: OrdersServicePort): OrdersQueryPo
         queryKey: computed(() => orderKeys.list({ ...ask.value })),
         queryFn: () => service.list(ask.value),
         placeholderData: keepPreviousData, // the current page stays while the next one loads
-        staleTime: 30_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useOrderDetail: (reference) =>
       useQuery({
         queryKey: computed(() => orderKeys.detail(reference())),
         queryFn: () => service.detail(reference()),
-        staleTime: 0, // signed photo links expire: always fresh
+        ...ADMIN_FRESH, // utils/admin-live.ts
       }),
     useMoveOrder: () => {
       const client = useQueryClient();

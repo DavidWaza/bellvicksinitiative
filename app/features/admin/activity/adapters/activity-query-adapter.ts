@@ -15,14 +15,14 @@ export function useActivityQueryAdapter(service: ActivityServicePort): ActivityQ
         queryKey: computed(() => activityKeys.changes({ ...ask.value })),
         queryFn: () => service.changes(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 15_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useEmails: (ask) =>
       useQuery({
         queryKey: computed(() => activityKeys.emails({ ...ask.value })),
         queryFn: () => service.emails(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 15_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
   };
 }

@@ -15,14 +15,14 @@ export function useProductsQueryAdapter(service: ProductsServicePort): ProductsQ
         queryKey: computed(() => productKeys.list({ ...ask.value })),
         queryFn: () => service.list(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 30_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useProduct: (id) =>
       useQuery({
         queryKey: computed(() => productKeys.detail(id())),
         queryFn: () => service.get(id()),
         enabled: computed(() => Boolean(id())),
-        staleTime: 10_000,
+        ...ADMIN_FRESH, // utils/admin-live.ts
       }),
     useChange: () => {
       const client = useQueryClient();

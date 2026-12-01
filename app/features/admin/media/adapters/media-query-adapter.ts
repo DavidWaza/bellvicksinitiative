@@ -14,7 +14,7 @@ export function useMediaQueryAdapter(service: MediaServicePort): MediaQueryPort 
         queryKey: computed(() => mediaKeys.list({ ...ask.value })),
         queryFn: () => service.list(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 30_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useChange: () => {
       const client = useQueryClient();

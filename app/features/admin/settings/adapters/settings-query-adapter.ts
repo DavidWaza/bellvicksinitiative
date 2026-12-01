@@ -7,7 +7,7 @@ const settingsKey = ["admin", "settings"] as const;
 export function useSettingsQueryAdapter(service: SettingsServicePort): SettingsQueryPort {
   return {
     useSettings: () =>
-      useQuery({ queryKey: settingsKey, queryFn: () => service.get(), staleTime: 10_000 }),
+      useQuery({ queryKey: settingsKey, queryFn: () => service.get(), ...ADMIN_FRESH }),
     useSave: () => {
       const client = useQueryClient();
       return useMutation({

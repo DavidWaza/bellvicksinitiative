@@ -192,6 +192,15 @@ The plan is `docs/backend-architecture.md` (phases 0–7); setup steps are `supa
   `success` = done, red `danger` = refused/failed, grey `neutral` = closed. Destructive buttons
   (delete, remove, decline, cancel, refund) use `color="danger"` (light red outline); moving
   something forward uses solid `brand` green. All pairs clear 4.5:1 (lowest 5.2:1).
+- **The admin stays current by itself** (`utils/admin-live.ts`). The overview and every list use
+  `ADMIN_LIVE` (refetch on open, on returning to the tab, and every 15 s while visible: new orders,
+  forms and offers from the website appear without reloading); editors use `ADMIN_FRESH` (no
+  timer, so nothing moves while typing; forms only follow the server when saved data changed).
+  Every successful admin mutation invalidates ALL `["admin", …]` queries (`MutationCache` in
+  `plugins/vue-query.ts`), so the overview follows a change made on another page at once. New
+  admin queries: key them under `"admin"` and spread one of the two. The browser never talks to
+  Supabase, so this is polling, not Supabase Realtime. The overview's item-offer cards count every
+  stage still needing someone (new + reviewing; accepted + collected), not just "new".
 - **Admin lists are page-numbered** (`<AdPagination>` + `useAdminPaging()`): the server answers one
   page plus the total (`runPaged`/`readPaging` in `server/utils/paging.ts`, `{ count: "exact" }` +
   `.range()`; a page past the end falls back to page 1). Page and page size live in the address

@@ -14,7 +14,7 @@ export function useFormsQueryAdapter(service: FormsServicePort): FormsQueryPort 
         queryKey: computed(() => formKeys.list({ ...ask.value })),
         queryFn: () => service.list(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 30_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useUpdate: () => {
       const client = useQueryClient();

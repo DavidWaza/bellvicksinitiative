@@ -14,32 +14,32 @@ const contentKeys = {
 export function useContentQueryAdapter(service: ContentServicePort): ContentQueryPort {
   return {
     useHome: () =>
-      useQuery({ queryKey: contentKeys.home, queryFn: () => service.home(), staleTime: 10_000 }),
+      useQuery({ queryKey: contentKeys.home, queryFn: () => service.home(), ...ADMIN_FRESH }),
     useCauses: () =>
       useQuery({
         queryKey: contentKeys.causes,
         queryFn: () => service.causes(),
-        staleTime: 10_000,
+        ...ADMIN_FRESH, // utils/admin-live.ts
       }),
     usePosts: (ask) =>
       useQuery({
         queryKey: computed(() => contentKeys.posts({ ...ask.value })),
         queryFn: () => service.posts(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 15_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     usePost: (id) =>
       useQuery({
         queryKey: computed(() => contentKeys.post(id())),
         queryFn: () => service.post(id()),
         enabled: computed(() => Boolean(id())),
-        staleTime: 10_000,
+        ...ADMIN_FRESH, // utils/admin-live.ts
       }),
     usePeople: (kind) =>
       useQuery({
         queryKey: contentKeys.people(kind),
         queryFn: () => service.people(kind),
-        staleTime: 10_000,
+        ...ADMIN_FRESH, // utils/admin-live.ts
       }),
     useChange: () => {
       const client = useQueryClient();

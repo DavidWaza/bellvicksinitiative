@@ -10,7 +10,8 @@ export interface Overview {
   awaitingPayment: number | null;
   newForms: number | null;
   pledgesToFollowUp: number | null;
-  itemOffersToReview: number | null;
+  /** Item offers still needing someone, by stage (listed and declined ones are done). */
+  itemOffers: { new: number; reviewing: number; accepted: number; collected: number } | null;
   failedEmails: number | null;
   recentOrders: {
     reference: string;

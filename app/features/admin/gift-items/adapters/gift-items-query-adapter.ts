@@ -7,7 +7,7 @@ const giftKeys = { all: ["admin", "gift-items"] as const };
 export function useGiftItemsQueryAdapter(service: GiftItemsServicePort): GiftItemsQueryPort {
   return {
     useGiftItems: () =>
-      useQuery({ queryKey: giftKeys.all, queryFn: () => service.list(), staleTime: 30_000 }),
+      useQuery({ queryKey: giftKeys.all, queryFn: () => service.list(), ...ADMIN_FRESH }),
     useSave: () => {
       const client = useQueryClient();
       return useMutation({

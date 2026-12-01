@@ -15,8 +15,7 @@ export function useItemOffersQueryAdapter(service: ItemOffersServicePort): ItemO
         queryFn: () => service.list(ask.value),
         placeholderData: keepPreviousData,
         // Photo links expire after 5 minutes: refresh before they do.
-        staleTime: 60_000,
-        refetchInterval: 4 * 60_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useUpdate: () => {
       const client = useQueryClient();

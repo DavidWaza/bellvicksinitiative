@@ -14,7 +14,7 @@ export function useDonationsQueryAdapter(service: DonationsServicePort): Donatio
         queryKey: computed(() => donationKeys.list({ ...ask.value })),
         queryFn: () => service.list(ask.value),
         placeholderData: keepPreviousData,
-        staleTime: 30_000,
+        ...ADMIN_LIVE, // utils/admin-live.ts
       }),
     useMove: () => {
       const client = useQueryClient();

@@ -25,7 +25,9 @@ export default defineEventHandler(async (event) => {
   const { data: offer } = id
     ? await staff.db
         .from("item_donations")
-        .select("id, reference, status, item_name, payload, contact_name, product_id, item_donation_files(kind, storage_path)")
+        .select(
+          "id, reference, status, item_name, payload, contact_name, product_id, item_donation_files(kind, storage_path)",
+        )
         .eq("id", id)
         .maybeSingle()
     : { data: null };
@@ -43,7 +45,11 @@ export default defineEventHandler(async (event) => {
   const base = slugify(name) || "donated-item";
   let slug = base;
   for (let n = 2; n < 50; n++) {
-    const { data: taken } = await staff.db.from("products").select("id").eq("slug", slug).maybeSingle();
+    const { data: taken } = await staff.db
+      .from("products")
+      .select("id")
+      .eq("slug", slug)
+      .maybeSingle();
     if (!taken) break;
     slug = `${base.slice(0, 74)}-${n}`;
   }
@@ -67,7 +73,12 @@ export default defineEventHandler(async (event) => {
     .single();
   if (error) return apiFail("We couldn't create the product just now.");
   await syncVariants(staff.db, product.id, [
-    { colour: "", colourHex: "", size: "", stock: Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, 100_000) : 1 },
+    {
+      colour: "",
+      colourHex: "",
+      size: "",
+      stock: Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, 100_000) : 1,
+    },
   ]);
 
   // Copy the donor's photos (not receipts) into the shop's public photos.
@@ -90,11 +101,23 @@ export default defineEventHandler(async (event) => {
     .select("id");
   if (!moved?.length) {
     // Someone changed the offer meanwhile: undo, so nothing is half-made.
-    const { data: imgs } = await staff.db.from("product_images").select("storage_path").eq("product_id", product.id);
+    const { data: imgs } = await staff.db
+      .from("product_images")
+      .select("storage_path")
+      .eq("product_id", product.id);
     await staff.db.from("products").delete().eq("id", product.id);
-    if (imgs?.length) await staff.db.storage.from(PRODUCT_PHOTO_BUCKET).remove(imgs.map((i) => i.storage_path));
+    if (imgs?.length)
+      await staff.db.storage.from(PRODUCT_PHOTO_BUCKET).remove(imgs.map((i) => i.storage_path));
     return apiFail("Someone else just changed this offer. Please reload.");
   }
-  await audit(event, staff, "item_offer.convert", "item_donations", offer.id, { status: offer.status }, { product: product.id, photos: copied });
+  await audit(
+    event,
+    staff,
+    "item_offer.convert",
+    "item_donations",
+    offer.id,
+    { status: offer.status },
+    { product: product.id, photos: copied },
+  );
   return adminOk({ productId: product.id, photos: copied });
 });

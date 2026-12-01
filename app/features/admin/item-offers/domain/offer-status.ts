@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { StatusTone } from "~/utils/status";
 import type { PageInfo } from "~/shared/paging";
 
 /**
@@ -17,16 +18,13 @@ export const OFFER_STATUS_LABELS: Record<OfferStatus, string> = {
   listed: "In the shop",
   declined: "Declined",
 };
-export const OFFER_STATUS_TONES: Record<
-  OfferStatus,
-  "sun" | "sky" | "mint" | "lavender" | "coral"
-> = {
-  new: "sun",
-  reviewing: "sky",
-  accepted: "mint",
-  collected: "mint",
-  listed: "lavender",
-  declined: "coral",
+export const OFFER_STATUS_TONES: Record<OfferStatus, StatusTone> = {
+  new: "attention",
+  reviewing: "info",
+  accepted: "success",
+  collected: "success",
+  listed: "success",
+  declined: "danger",
 };
 
 const MOVES: Record<OfferStatus, OfferStatus[]> = {

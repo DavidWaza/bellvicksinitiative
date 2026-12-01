@@ -35,6 +35,14 @@ export default defineEventHandler(async (event) => {
     .select("id");
   if (error) return apiFail("We couldn't update the donation just now.");
   if (!changed?.length) return apiFail("Someone else just changed this donation. Please reload.");
-  await audit(event, staff, "donation.status", "donations", reference, { status: donation.status }, { status: to });
+  await audit(
+    event,
+    staff,
+    "donation.status",
+    "donations",
+    reference,
+    { status: donation.status },
+    { status: to },
+  );
   return adminOk({ reference, status: to, moves: donationMoves(to) });
 });

@@ -12,7 +12,11 @@ export default defineEventHandler(async (event) => {
   if (!before || !imageId) return apiFail("Photo not found.");
   if (before.status === "published" && before.images.length <= 1)
     return apiFail(
-      publishProblem({ priceNgn: before.priceNgn, photos: 0, variants: before.variants.length }).replace(
+      publishProblem({
+        priceNgn: before.priceNgn,
+        photos: 0,
+        variants: before.variants.length,
+      }).replace(
         "before putting it in the shop",
         "while it's in the shop. Add another photo first, or take it out of the shop",
       ),

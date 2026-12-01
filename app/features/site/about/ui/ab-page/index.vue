@@ -80,11 +80,19 @@
         <NHeading id="team-title" class="mt-4 text-forest-900">Meet the team</NHeading>
         <ul role="list" class="mt-10 grid grid-cols-2 gap-6 lg:grid-cols-4">
           <li
-            v-for="(member, i) in TEAM"
+            v-for="(member, i) in team"
             :key="member.id"
             class="flex flex-col items-center text-center"
           >
+            <NBlobImage
+              v-if="member.image?.src"
+              :image="member.image"
+              mask="none"
+              sizes="xs:112px"
+              class="size-28 overflow-hidden rounded-full"
+            />
             <span
+              v-else
               aria-hidden="true"
               :class="
                 cn(
@@ -148,11 +156,14 @@
             </li>
           </ul>
         </div>
-        <p class="mt-12 border-t border-base-150 pt-6 text-sm text-base-550">
+        <p
+          id="registration"
+          class="mt-12 scroll-mt-24 border-t border-base-150 pt-6 text-sm text-base-550"
+        >
           {{ SITE_INFO.legalName }} ({{ SITE_INFO.abbreviation }}).
-          <NTodo :content="ABOUT.registrationNumber" label="CAC registration number">
+          <NTodo :content="registrationNumber" label="CAC registration number">
             Registered with the Corporate Affairs Commission, Nigeria:
-            {{ ABOUT.registrationNumber }}.
+            {{ registrationNumber }}.
           </NTodo>
         </p>
       </NContainer>
@@ -176,8 +187,8 @@
 import { SITE_INFO } from "~/shared/site-info";
 import { ROUTES } from "~/shared/site-routes";
 import { TONE_CLASSES, type Tone } from "~/utils/tones";
-import { ABOUT, hasTeam, PARTNERS, TEAM, VALUES } from "../../domain/about-content";
+import { ABOUT, PARTNERS, VALUES } from "../../domain/about-content";
 
-const showTeam = hasTeam(import.meta.dev);
+const { team, showTeam, registrationNumber } = useAbout();
 const TEAM_TONES: Tone[] = ["coral", "sky", "sun", "lavender"];
 </script>

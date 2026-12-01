@@ -63,23 +63,23 @@
       </NContainer>
     </NSection>
 
-    <NSection v-if="area.relatedCauses.length" tone="cream" labelledby="related-title">
+    <NSection v-if="relatedCauses.length" tone="cream" labelledby="related-title">
       <NContainer>
         <NEyebrow>Causes</NEyebrow>
         <NHeading id="related-title" class="mt-4 text-forest-900">Support this work today</NHeading>
         <ul role="list" class="mt-8 grid gap-4 md:grid-cols-2">
-          <li v-for="slug in area.relatedCauses" :key="slug">
+          <li v-for="cause in relatedCauses" :key="cause.slug">
             <NuxtLink
-              :to="causePath(slug)"
+              :to="causePath(cause.slug)"
               class="group flex items-center justify-between gap-4 rounded-2xl bg-base-0 p-5 shadow-soft"
             >
               <span>
                 <span class="flex items-center gap-1.5 text-sm text-base-550">
                   <NIcon name="pin" weight="duotone" class="text-forest-500" />
-                  {{ CAUSE_LINK_TITLES[slug].location }}
+                  {{ cause.location }}
                 </span>
                 <span class="font-display mt-1 block text-xl font-semibold text-forest-900">
-                  {{ CAUSE_LINK_TITLES[slug].title }}
+                  {{ cause.title }}
                 </span>
               </span>
               <span
@@ -125,12 +125,9 @@
 
 <script setup lang="ts">
 import { causePath, focusAreaPath, ROUTES } from "~/shared/site-routes";
-import {
-  CAUSE_LINK_TITLES,
-  FOCUS_AREA_PAGES,
-  type FocusAreaPage,
-} from "../../domain/programmes-content";
+import { FOCUS_AREA_PAGES, type FocusAreaPage } from "../../domain/programmes-content";
 
 const props = defineProps<{ area: FocusAreaPage }>();
+const { causes: relatedCauses } = useRelatedCauses(() => props.area.slug);
 const others = computed(() => FOCUS_AREA_PAGES.filter((a) => a.slug !== props.area.slug));
 </script>

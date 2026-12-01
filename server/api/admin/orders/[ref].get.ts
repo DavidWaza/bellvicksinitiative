@@ -24,8 +24,15 @@ export default defineEventHandler(async (event) => {
 
   const [lines, events, files, emails] = await Promise.all([
     staff.db.from("order_lines").select("*").eq("order_id", order.id).order("created_at"),
-    staff.db.from("order_events").select("type, note, at, actor_id").eq("order_id", order.id).order("at"),
-    staff.db.from("order_files").select("id, kind, storage_path, line_id, deleted_at").eq("order_id", order.id),
+    staff.db
+      .from("order_events")
+      .select("type, note, at, actor_id")
+      .eq("order_id", order.id)
+      .order("at"),
+    staff.db
+      .from("order_files")
+      .select("id, kind, storage_path, line_id, deleted_at")
+      .eq("order_id", order.id),
     staff.db
       .from("email_outbox")
       .select("to_email, inbox, subject, status, created_at, sent_at, last_error")
@@ -40,7 +47,9 @@ export default defineEventHandler(async (event) => {
         const { data } = await staff.db.storage
           .from("private-uploads")
           .createSignedUrl(f.storage_path, LINK_SECONDS);
-        return data?.signedUrl ? { id: f.id, kind: f.kind, lineId: f.line_id, url: data.signedUrl } : null;
+        return data?.signedUrl
+          ? { id: f.id, kind: f.kind, lineId: f.line_id, url: data.signedUrl }
+          : null;
       }),
   );
 

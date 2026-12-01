@@ -52,7 +52,15 @@ export default defineEventHandler(async (event) => {
   // A cancelled unpaid shop order gives its reserved stock back (service role: stock functions).
   if (to === "cancelled" && (order.status === "pending" || order.status === "abandoned"))
     await serviceClient().rpc("release_order_stock", { p_order: order.id });
-  await audit(event, staff, "order.status", "orders", reference, { status: order.status }, { status: to, note });
+  await audit(
+    event,
+    staff,
+    "order.status",
+    "orders",
+    reference,
+    { status: order.status },
+    { status: to, note },
+  );
 
   return adminOk({ reference, status: to });
 });

@@ -211,7 +211,7 @@
                   type="button"
                   size="sm"
                   variant="ghost"
-                  color="brand"
+                  color="danger"
                   :aria-label="`Remove option ${i + 1}`"
                   :disabled="form.variants.length <= 1 || v.reserved > 0"
                   @click="form.variants.splice(i, 1)"

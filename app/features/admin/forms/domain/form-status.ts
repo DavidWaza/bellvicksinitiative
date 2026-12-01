@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { StatusTone } from "~/utils/status";
 
 /**
  * Website forms in the admin: contact, volunteer, mentor, partner, homepage sign-ups (all in
@@ -15,15 +16,12 @@ export const SUBMISSION_STATUS_LABELS: Record<SubmissionStatus, string> = {
   closed: "Closed",
 };
 
-export const SUBMISSION_STATUS_TONES: Record<
-  SubmissionStatus,
-  "sun" | "mint" | "sky" | "lavender" | "coral"
-> = {
-  new: "sun",
-  in_review: "sky",
-  approved: "mint",
-  declined: "coral",
-  closed: "lavender",
+export const SUBMISSION_STATUS_TONES: Record<SubmissionStatus, StatusTone> = {
+  new: "attention",
+  in_review: "info",
+  approved: "success",
+  declined: "danger",
+  closed: "neutral",
 };
 
 export const FORM_LABELS: Record<string, string> = {

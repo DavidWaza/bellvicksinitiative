@@ -1,6 +1,6 @@
 import type { ImageSlot } from "~/shared/image";
 import { photo } from "~/shared/photos";
-import type { CauseSlug, FocusAreaSlug } from "~/shared/site-routes";
+import type { FocusAreaSlug } from "~/shared/site-routes";
 import type { IconName } from "~/utils/icons";
 import type { Tone } from "~/utils/tones";
 
@@ -18,8 +18,6 @@ export interface FocusAreaPage {
   intro: string;
   /** What the work involves. */
   focus: { title: string; text: string }[];
-  /** Causes on /causes that belong to this area. */
-  relatedCauses: CauseSlug[];
   image: ImageSlot;
   /** Optional long-form copy supplied by Bellvicks, shown in its own section. */
   story?: { heading: string; paragraphs: string[]; closing: string };
@@ -48,7 +46,6 @@ export const FOCUS_AREA_PAGES: FocusAreaPage[] = [
         text: "We work with local communities and partners to reach the children who need support most.",
       },
     ],
-    relatedCauses: ["keffi-books", "gwagwalada-books"],
     image: photo("/images/programmes/education.jpg", "classroomPupils", "Children learning"),
     // Long-form copy: describes only the work listed above (no invented figures or activities).
     story: {
@@ -84,7 +81,6 @@ export const FOCUS_AREA_PAGES: FocusAreaPage[] = [
         text: "Practical help for vulnerable communities when they need it.",
       },
     ],
-    relatedCauses: ["gwagwalada-food"],
     image: photo("/images/programmes/health.jpg", "familyMeal", "A family sharing a meal"),
     // Long-form copy: describes only the work listed above (no invented figures or activities).
     story: {
@@ -120,7 +116,6 @@ export const FOCUS_AREA_PAGES: FocusAreaPage[] = [
         text: "Building the self-reliance that lasts beyond any single programme.",
       },
     ],
-    relatedCauses: [],
     image: photo("/images/programmes/skills.jpg", "youthCircle", "Young people at a workshop"),
     // Long-form copy: describes only the work listed above (no invented figures or activities).
     story: {
@@ -157,7 +152,6 @@ export const FOCUS_AREA_PAGES: FocusAreaPage[] = [
         text: "Helping communities prepare for and recover from hardship.",
       },
     ],
-    relatedCauses: ["lokoja-water"],
     image: photo(
       "/images/programmes/sustainability.jpg",
       "waterWalk",
@@ -197,7 +191,6 @@ export const FOCUS_AREA_PAGES: FocusAreaPage[] = [
         text: "Volunteers give their time and skills to support our programmes.",
       },
     ],
-    relatedCauses: [],
     image: photo("/images/programmes/community.jpg", "villageGathering", "A community gathering"),
     // Supplied by Bellvicks.
     story: {
@@ -233,7 +226,6 @@ export const FOCUS_AREA_PAGES: FocusAreaPage[] = [
         text: "We welcome caring adults who want to give their time.",
       },
     ],
-    relatedCauses: [],
     image: photo(
       "/images/programmes/mentorship.jpg",
       "mentorLaptop",
@@ -257,13 +249,9 @@ export function findFocusArea(slug: string): FocusAreaPage | undefined {
   return FOCUS_AREA_PAGES.find((a) => a.slug === slug);
 }
 
-/**
- * Titles for cross-links to /causes. DUPLICATED from the causes slice on purpose (features don't
- * import each other, ARCHITECTURE §9.2) — keep both copies in step.
- */
-export const CAUSE_LINK_TITLES: Record<CauseSlug, { title: string; location: string }> = {
-  "keffi-books": { title: "Books for children in Keffi", location: "Keffi" },
-  "gwagwalada-books": { title: "Books for children in Gwagwalada", location: "Gwagwalada" },
-  "gwagwalada-food": { title: "Healthy food for families in Gwagwalada", location: "Gwagwalada" },
-  "lokoja-water": { title: "Clean water for Lokoja", location: "Lokoja" },
-};
+/** A cause listed on its focus area's page (causes live in the database, admin → Causes). */
+export interface RelatedCause {
+  slug: string;
+  title: string;
+  location: string;
+}

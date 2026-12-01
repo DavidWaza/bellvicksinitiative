@@ -30,5 +30,9 @@ export async function runPaged<T>(
     page = 1;
     res = await run(0, pageSize - 1);
   }
-  return { rows: res.data ?? [], info: { page, pageSize, total: res.count ?? 0 }, error: res.error };
+  return {
+    rows: res.data ?? [],
+    info: { page, pageSize, total: res.count ?? 0 },
+    error: res.error,
+  };
 }

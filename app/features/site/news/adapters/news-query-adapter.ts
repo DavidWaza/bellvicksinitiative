@@ -9,6 +9,15 @@ export function useNewsQueryAdapter(service: NewsServicePort): NewsQueryPort {
       return useQuery({
         queryKey: computed(() => newsQueryKeys.list(kind.value)),
         queryFn: () => service.getPosts(kind.value),
+        staleTime: 30_000,
+      });
+    },
+    usePostQuery(options) {
+      const slug = computed(() => options.slug());
+      return useQuery({
+        queryKey: computed(() => newsQueryKeys.post(slug.value)),
+        queryFn: () => service.getPost(slug.value),
+        staleTime: 60_000,
       });
     },
   };

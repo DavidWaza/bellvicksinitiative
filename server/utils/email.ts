@@ -86,8 +86,11 @@ async function logEmail(entry: {
     status: failed ? "failed" : "sent",
     attempts: 1,
     last_error: failed
-      ? String((entry.error as { data?: { message?: string }; message?: string })?.data?.message ??
-          (entry.error as { message?: string })?.message ?? entry.error).slice(0, 500)
+      ? String(
+          (entry.error as { data?: { message?: string }; message?: string })?.data?.message ??
+            (entry.error as { message?: string })?.message ??
+            entry.error,
+        ).slice(0, 500)
       : null,
     resend_id: entry.resendId ?? null,
     related_type: entry.related?.type ?? null,
@@ -110,7 +113,11 @@ const escape = (s: string) =>
  */
 const oneLine = (s: string, max: number) =>
   // oxlint-disable-next-line no-control-regex -- stripping control characters on purpose
-  s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  s
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
 const safeReplyTo = (s?: string) => {
   const v = (s ?? "").trim();
   return v.length <= 254 && /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[^\s@<>",;:]+$/.test(v) ? v : undefined;
@@ -162,7 +169,16 @@ export async function sendSiteEmail(email: SiteEmail): Promise<void> {
   const replyTo = safeReplyTo(email.replyTo);
   const attachments = safeAttachments(email.attachments);
   const subject = oneLine(email.subject, 250);
-  const log = { inbox: email.inbox, to, subject, html, text, replyTo, attachments, related: email.related };
+  const log = {
+    inbox: email.inbox,
+    to,
+    subject,
+    html,
+    text,
+    replyTo,
+    attachments,
+    related: email.related,
+  };
   try {
     const res = await $fetch<{ id?: string }>("https://api.resend.com/emails", {
       method: "POST",
@@ -202,7 +218,15 @@ export async function sendCustomerEmail(email: {
   if (!config.resendApiKey || !to) throw new Error("Email isn't set up, or no valid address");
   const replyTo = safeReplyTo(email.replyTo);
   const subject = oneLine(email.subject, 250);
-  const log = { inbox: null, to, subject, html: email.html, text: email.text, replyTo, related: email.related };
+  const log = {
+    inbox: null,
+    to,
+    subject,
+    html: email.html,
+    text: email.text,
+    replyTo,
+    related: email.related,
+  };
   try {
     const res = await $fetch<{ id?: string }>("https://api.resend.com/emails", {
       method: "POST",

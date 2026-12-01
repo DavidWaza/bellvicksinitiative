@@ -17,7 +17,11 @@ export default defineEventHandler(async (event) => {
   }
   const { error } = await staff.db.from("gift_items").update(giftItemRow(input)).eq("id", id);
   if (error)
-    return apiFail(error.code === "23505" ? "Another item already uses that code." : "We couldn't save the item just now.");
+    return apiFail(
+      error.code === "23505"
+        ? "Another item already uses that code."
+        : "We couldn't save the item just now.",
+    );
   await audit(event, staff, "gift_item.update", "gift_items", id, before, input);
   return adminOk({ id });
 });

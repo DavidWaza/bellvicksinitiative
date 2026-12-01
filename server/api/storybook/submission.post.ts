@@ -9,23 +9,26 @@ import {
  * POST /api/storybook/submission — emails a finished storybook questionnaire to the STORYBOOK
  * inbox (NUXT_STORYBOOK_EMAIL), with the child's photo attached so the team can illustrate and
  * print the books. Sent when the parent reaches "stories are ready", with guardian consent.
- * multipart/form-data: `draft` (JSON, checked by the shared parseStoryDraft) + optional `photo`
- * (JPG/PNG/WebP; the browser shrinks it first).
+ * JSON `{ fields: { draft }, upload? }`: `draft` is checked by the shared parseStoryDraft; the
+ * optional `photo` was sent straight to private storage first (server/utils/uploads.ts).
  */
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
 };
-/** Vercel functions accept at most 4.5 MB per request; the browser shrinks photos first. */
-const MAX_BYTES = 4 * 1024 * 1024;
+/** The browser shrinks photos first; this is only the upper bound. */
+const MAX_BYTES = 10 * 1024 * 1024;
 
 export default defineEventHandler(async (event) => {
   // Cheap check first: a visitor over the form limit is turned away before any parsing.
   if (!(await underFormLimit(clientIp(event))))
     return apiFail("Too many submissions. Please try again later.");
 
-  const parts = await readMultipartFormData(event);
+  const form = await readUploadedForm(event, "storybook");
+  if ("error" in form) return apiFail(form.error);
+  const parts = form.parts;
+  event.waitUntil(form.discard()); // filed below; the holding copy goes
   let raw: unknown = null;
   try {
     raw = JSON.parse(parts?.find((p) => p.name === "draft")?.data.toString("utf8") ?? "");

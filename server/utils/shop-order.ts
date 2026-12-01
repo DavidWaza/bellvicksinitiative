@@ -53,7 +53,9 @@ async function emailTeam(tx: ShopTransaction): Promise<void> {
   const { lines, totals, customer: c } = tx.metadata!.shop!;
   const self = lines.filter((l) => l.kind === "self");
   const gifts = lines.filter((l) => l.kind === "gift");
-  const kinds = [self.length && "to deliver", gifts.length && "gifts for children"].filter(Boolean).join(" + ");
+  const kinds = [self.length && "to deliver", gifts.length && "gifts for children"]
+    .filter(Boolean)
+    .join(" + ");
   try {
     await sendSiteEmail({
       related: { type: "order", id: tx.reference },
@@ -111,7 +113,8 @@ async function emailBuyer(tx: ShopTransaction): Promise<void> {
   const rows = (list: PricedLine[]) =>
     list
       .map(
-        (l) => `<tr><td style="padding:8px 0;border-bottom:1px solid #ece3d6;font-size:15px"><strong style="color:#0f3526">${e(l.name)}</strong>${l.colour ? `<br><span style="color:#625a4c;font-size:13px">${e([l.colour, l.size && `Size ${l.size}`].filter(Boolean).join(" · "))}</span>` : ""}</td><td style="padding:8px 0;border-bottom:1px solid #ece3d6;text-align:right;white-space:nowrap">× ${l.quantity}</td><td style="padding:8px 0 8px 12px;border-bottom:1px solid #ece3d6;text-align:right;white-space:nowrap">${naira(l.total)}</td></tr>`,
+        (l) =>
+          `<tr><td style="padding:8px 0;border-bottom:1px solid #ece3d6;font-size:15px"><strong style="color:#0f3526">${e(l.name)}</strong>${l.colour ? `<br><span style="color:#625a4c;font-size:13px">${e([l.colour, l.size && `Size ${l.size}`].filter(Boolean).join(" · "))}</span>` : ""}</td><td style="padding:8px 0;border-bottom:1px solid #ece3d6;text-align:right;white-space:nowrap">× ${l.quantity}</td><td style="padding:8px 0 8px 12px;border-bottom:1px solid #ece3d6;text-align:right;white-space:nowrap">${naira(l.total)}</td></tr>`,
       )
       .join("");
   const giftNote = gifts.length
@@ -144,9 +147,21 @@ async function emailBuyer(tx: ShopTransaction): Promise<void> {
     `Thank you, ${first}!`,
     "",
     `Your payment of ${naira(tx.amount / 100)} to The Giving Shop was successful. Every item in our shop is donated, and the proceeds go to humanitarian work for children and communities across Nigeria.`,
-    ...(gifts.length ? ["", "Given to children (nothing is sent to you for these):", ...gifts.map((l) => `- ${lineText(l)}`)] : []),
+    ...(gifts.length
+      ? [
+          "",
+          "Given to children (nothing is sent to you for these):",
+          ...gifts.map((l) => `- ${lineText(l)}`),
+        ]
+      : []),
     ...(self.length
-      ? ["", "For you:", ...self.map((l) => `- ${lineText(l)}`), `Delivery: ${totals.delivery === 0 ? "Free" : naira(totals.delivery)}`, `Delivering to: ${[c.address, c.city, c.state].filter(Boolean).join(", ")}`]
+      ? [
+          "",
+          "For you:",
+          ...self.map((l) => `- ${lineText(l)}`),
+          `Delivery: ${totals.delivery === 0 ? "Free" : naira(totals.delivery)}`,
+          `Delivering to: ${[c.address, c.city, c.state].filter(Boolean).join(", ")}`,
+        ]
       : []),
     "",
     `Total paid: ${naira(tx.amount / 100)}`,

@@ -182,7 +182,7 @@
                 v-for="to in detail.moves"
                 :key="to"
                 size="sm"
-                :color="to === 'cancelled' || to === 'refunded' ? 'coral' : 'brand'"
+                :color="to === 'cancelled' || to === 'refunded' ? 'danger' : 'brand'"
                 :variant="to === 'cancelled' || to === 'refunded' ? 'ghost' : 'solid'"
                 :disabled="moving"
                 @click="onMove(to)"

@@ -62,12 +62,48 @@ export const ADMIN_NAV: AdminNavItem[] = [
     roles: ["owner", "admin", "shop_manager"],
   },
   {
+    label: "Homepage",
+    to: "/admin/content/home",
+    icon: "mission",
+    roles: ["owner", "admin", "content_editor"],
+  },
+  {
+    label: "Causes",
+    to: "/admin/content/causes",
+    icon: "heart",
+    roles: ["owner", "admin", "content_editor"],
+  },
+  {
+    label: "News",
+    to: "/admin/content/news",
+    icon: "news",
+    roles: ["owner", "admin", "content_editor"],
+  },
+  {
+    label: "People",
+    to: "/admin/content/people",
+    icon: "community",
+    roles: ["owner", "admin", "content_editor"],
+  },
+  {
+    label: "Photos",
+    to: "/admin/media",
+    icon: "photo",
+    roles: ["owner", "admin", "content_editor"],
+  },
+  {
     label: "Donations",
     to: "/admin/donations",
     icon: "heart",
     roles: ["owner", "admin", "finance"],
   },
   { label: "Forms", to: "/admin/forms", icon: "message", roles: ["owner", "admin", "programmes"] },
+  {
+    label: "Data & privacy",
+    to: "/admin/data",
+    icon: "privacy",
+    roles: ["owner", "admin", "finance"],
+  },
   { label: "Settings", to: "/admin/settings", icon: "sliders", roles: ["owner", "admin"] },
   { label: "Activity", to: "/admin/activity", icon: "accountable", roles: ["owner", "admin"] },
 ];

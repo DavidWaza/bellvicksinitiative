@@ -1,5 +1,4 @@
 import * as yup from "yup";
-import { CAUSE_SLUGS, type CauseSlug } from "~/shared/site-routes";
 import { SUPPORTED_CURRENCIES, type Currency } from "~/utils/format-money";
 
 /**
@@ -9,21 +8,21 @@ import { SUPPORTED_CURRENCIES, type Currency } from "~/utils/format-money";
  * can't charge other currencies on this account yet, so gifts in USD, GBP, EUR or CAD are pledges
  * too. Never fake a payment step.
  */
-export type DonationTarget = CauseSlug | "greatest-need";
+/** A cause's slug (causes live in the database, admin → Causes) or "greatest-need". */
+export type DonationTarget = string;
 
-/** Narrow copy of cause titles for the picker. DUPLICATED from the causes slice — keep in step. */
-export const DONATION_TARGETS: { value: DonationTarget; label: string }[] = [
-  { value: "greatest-need", label: "Where it's needed most" },
-  { value: "keffi-books", label: "Books for children in Keffi" },
-  { value: "gwagwalada-books", label: "Books for children in Gwagwalada" },
-  { value: "gwagwalada-food", label: "Healthy food for families in Gwagwalada" },
-  { value: "lokoja-water", label: "Clean water for Lokoja" },
-];
+export interface DonationTargetOption {
+  value: DonationTarget;
+  label: string;
+}
 
+export const GREATEST_NEED = { value: "greatest-need", label: "Where it's needed most" } as const;
+
+/** ?cause=<slug> → a target. Checked against the published causes once they've loaded. */
 export function parseTarget(raw: unknown): DonationTarget {
-  return typeof raw === "string" && (CAUSE_SLUGS as readonly string[]).includes(raw)
-    ? (raw as CauseSlug)
-    : "greatest-need";
+  return typeof raw === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(raw) && raw.length <= 80
+    ? raw
+    : GREATEST_NEED.value;
 }
 
 /** Suggested amounts per currency — UI presets only, not claims about what a gift buys. */

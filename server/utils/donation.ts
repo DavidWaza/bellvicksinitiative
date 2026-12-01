@@ -1,4 +1,4 @@
-import { DONATION_TARGETS } from "../../app/features/site/donate/domain/donate-types";
+import { GREATEST_NEED } from "../../app/features/site/donate/domain/donate-types";
 
 /**
  * Paid donations (naira, through Paystack). The gift travels with the payment as Paystack metadata,
@@ -32,13 +32,25 @@ export interface DonationTransaction {
 /** References we issue for gifts start with this (storybook orders use BVSB-). */
 export const DONATION_REF_PREFIX = "BVDN-";
 
-export const targetLabel = (value: string) =>
-  DONATION_TARGETS.find((t) => t.value === value)?.label ?? "Where it's needed most";
+/**
+ * What a gift supports, in words: the cause's title (causes live in the database), or "Where it's
+ * needed most". A cause deleted since the gift was made shows its slug, so it's still traceable.
+ */
+export async function targetLabel(value: string): Promise<string> {
+  if (!value || value === GREATEST_NEED.value) return GREATEST_NEED.label;
+  const { causes } = await publicContent();
+  return causes.find((c) => c.slug === value)?.title ?? value;
+}
+
+/** A gift's target as we keep it: a published cause's slug, else "greatest-need". */
+export async function knownTarget(value: unknown): Promise<string> {
+  if (typeof value !== "string" || value === GREATEST_NEED.value) return GREATEST_NEED.value;
+  const { causes } = await publicContent();
+  return causes.some((c) => c.slug === value) ? value : GREATEST_NEED.value;
+}
 
 /** Only trusted if Paystack says success AND the amount and currency are what we asked for. */
-export function isGenuineDonation(
-  tx: DonationTransaction | undefined,
-): tx is DonationTransaction {
+export function isGenuineDonation(tx: DonationTransaction | undefined): tx is DonationTransaction {
   const d = tx?.metadata?.donation;
   return Boolean(
     tx &&
@@ -93,7 +105,7 @@ async function emailTeam(tx: DonationTransaction): Promise<void> {
       fields: [
         ["Amount", `${amount}${monthly ? " (first of a monthly gift)" : ""}`],
         ["Frequency", monthly ? "Monthly (Paystack subscription)" : "One-off"],
-        ["Give to", targetLabel(d.target)],
+        ["Give to", await targetLabel(d.target)],
         ["Name", d.name],
         ["Email", d.email],
         ["Additional information", d.message],
@@ -121,7 +133,7 @@ async function emailDonor(tx: DonationTransaction): Promise<void> {
   const firstName = d.name.trim().split(/\s+/)[0] || "there";
   const amount = naira(tx.amount / 100);
   const monthly = d.frequency === "monthly";
-  const cause = targetLabel(d.target);
+  const cause = await targetLabel(d.target);
   const e = escapeHtml;
   const monthlyNote =
     "This is a monthly gift: your card will be charged the same amount each month. To change or stop it at any time, just reply to this email.";

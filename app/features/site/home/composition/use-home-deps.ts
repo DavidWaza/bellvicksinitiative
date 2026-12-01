@@ -1,13 +1,10 @@
 import { useHomeMutationAdapter, useHomeQueryAdapter } from "../adapters/home-query-adapter";
-import useHomeServiceMockAdapter from "../infrastructure/services/home-service-mock-adapter";
+import useHomeServiceHttpAdapter from "../infrastructure/services/home-service-http-adapter";
 import type { HomeDeps } from "../ports/home-query.port";
 
-/**
- * THE SWAP POINT — the only place adapters are named. When the backend exists, replace the one
- * line below with an HTTP adapter implementing HomeServicePort; nothing else changes.
- */
+/** THE SWAP POINT: the only place adapters are named. Content comes from the admin (Phase 6). */
 export default function useHomeDeps(): HomeDeps {
-  const service = useHomeServiceMockAdapter(); // ← swap for useHomeServiceHttpAdapter()
+  const service = useHomeServiceHttpAdapter();
   return {
     queryPort: useHomeQueryAdapter(service),
     mutationPort: useHomeMutationAdapter(service),

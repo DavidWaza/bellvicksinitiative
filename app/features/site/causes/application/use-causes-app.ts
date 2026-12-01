@@ -1,25 +1,32 @@
 import { computed, ref } from "vue";
+import { causeLocations } from "~/shared/causes";
 import { readApiData } from "~/shared/response-helpers";
-import type { Cause, CauseLocation } from "../domain/cause-types";
+import type { Cause } from "../domain/cause-types";
 import type { CausesQueryPort } from "../ports/causes.port";
 
-/** The causes list: data plus a location filter. Framework-agnostic over a deps bag. */
+/**
+ * The causes list: data plus a location filter built from the causes' own locations (set in the
+ * admin), so a new location appears in the filter by itself.
+ */
 export function useCausesListApp(options: { deps: { queryPort: CausesQueryPort } }) {
   const query = options.deps.queryPort.useCausesQuery();
   const causes = computed<Cause[]>(() => readApiData(query.data.value, [] as Cause[]));
 
-  const location = ref<CauseLocation | "all">("all");
+  const locations = computed(() => causeLocations(causes.value));
+
+  const location = ref<string>("all");
   const visible = computed(() =>
     location.value === "all"
       ? causes.value
-      : causes.value.filter((c) => c.location === location.value),
+      : causes.value.filter((c) => c.location.trim() === location.value),
   );
 
   return {
     causes,
     visible,
+    locations,
     location,
-    setLocation: (value: CauseLocation | "all") => (location.value = value),
+    setLocation: (value: string) => (location.value = value),
     isLoading: query.isLoading,
     suspense: query.suspense,
   };

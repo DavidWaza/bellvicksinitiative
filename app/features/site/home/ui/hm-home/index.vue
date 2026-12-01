@@ -7,7 +7,7 @@
     <LazyHmHomeAbout hydrate-on-visible :about="content.about" />
     <LazyHmHomeProgrammes hydrate-on-visible :programmes="content.programmes" />
     <LazyHmHomeBooksTeaser hydrate-on-visible :teaser="content.booksTeaser" />
-    <LazyHmHomeCauses hydrate-on-visible :causes="content.causes" />
+    <LazyHmHomeCauses hydrate-on-visible v-if="visible.causes" :causes="content.causes" />
     <LazyHmHomeStory hydrate-on-visible v-if="visible.story" :story="content.story" />
     <LazyHmHomeGetInvolved hydrate-on-visible :image="content.involvedImage" />
     <LazyHmHomeNews hydrate-on-visible v-if="visible.news" :posts="content.news" />

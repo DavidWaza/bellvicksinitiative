@@ -20,6 +20,39 @@ const SUPABASE_HOST = (() => {
   }
 })();
 
+/**
+ * Security headers (Phase 7), production only (the dev server's live reload needs more freedom).
+ * The Content-Security-Policy allows only our own site, plus Supabase for photos and the browser's
+ * direct uploads. Inline scripts and styles are allowed because Nuxt writes its own startup data
+ * and the reveal script inline on prerendered pages (no per-request nonce is possible there);
+ * every external script origin is still blocked. Paystack is reached by a full-page redirect,
+ * which a CSP doesn't restrict.
+ */
+const SUPABASE_ORIGIN = SUPABASE_HOST ? `https://${SUPABASE_HOST}` : "";
+const csp = (frameAncestors: string) =>
+  [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${SUPABASE_ORIGIN}`.trim(),
+    "font-src 'self' data:",
+    // data:/blob: = the browser reading its own in-memory images (cart photos, shrinking).
+    `connect-src 'self' data: blob: ${SUPABASE_ORIGIN}`.trim(),
+    "media-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `frame-ancestors ${frameAncestors}`,
+  ].join("; ");
+const SECURITY_HEADERS = {
+  "Content-Security-Policy": csp("'self'"),
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+};
+
 /** Seconds a database-driven page is served from the cache before it's refreshed in the background. */
 const LIVE_PAGE_SECONDS = 60;
 
@@ -91,8 +124,8 @@ export default defineNuxtConfig({
   site: { url: SITE_URL, name: "Bellvicks Initiative" },
   sitemap: {
     exclude: ["/_styleguide", "/admin/**", ...NOINDEX_PATHS],
-    // Product pages come from the database (server/api/__sitemap__/shop.get.ts).
-    sources: ["/api/__sitemap__/shop"],
+    // Causes, articles and products come from the database (server/api/__sitemap__/live.get.ts).
+    sources: ["/api/__sitemap__/live"],
   },
   robots: {
     disallow: ["/_styleguide", "/admin", ...NOINDEX_PATHS],
@@ -143,9 +176,12 @@ export default defineNuxtConfig({
   // compresses responses itself. Prerendered pages are served from Vercel's CDN.
 
   routeRules: {
-    // Database-driven pages (the shop): rendered on demand, cached, refreshed in the background.
+    // Database-driven pages (home, about, causes, news, the shop): rendered on demand, cached,
+    // refreshed in the background, so what staff publish appears without a deploy.
     ...Object.fromEntries(LIVE_PATHS.map((path) => [path, { isr: LIVE_PAGE_SECONDS }])),
     "/shop/**": { isr: LIVE_PAGE_SECONDS },
+    "/causes/**": { isr: LIVE_PAGE_SECONDS },
+    "/news/**": { isr: LIVE_PAGE_SECONDS },
     // Everything else is prerendered (the bag and checkout pages under /shop/ too: no ISR).
     ...Object.fromEntries(
       PRERENDER_PATHS.map((path) => [
@@ -171,6 +207,21 @@ export default defineNuxtConfig({
     "/api/cron/**": { headers: { "Cache-Control": "no-store" } },
     // Old name of the storybook section.
     "/childrens-books": { redirect: { to: "/create-your-storybook", statusCode: 301 } },
+  },
+
+  $production: {
+    routeRules: {
+      "/**": { headers: SECURITY_HEADERS },
+      // The admin: never framed at all, and no referrer leaves it.
+      "/admin/**": {
+        headers: {
+          ...SECURITY_HEADERS,
+          "Content-Security-Policy": csp("'none'"),
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "no-referrer",
+        },
+      },
+    },
   },
 
   typescript: { strict: true, typeCheck: false },

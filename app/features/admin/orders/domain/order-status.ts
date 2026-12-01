@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { StatusTone } from "~/utils/status";
 
 /**
  * Order statuses and the moves staff may make (docs/backend-architecture.md §4.6). Shared by the
@@ -22,19 +23,16 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 /** Visual tone per status (NBadge tones). */
-export const ORDER_STATUS_TONES: Record<
-  OrderStatus,
-  "sun" | "mint" | "sky" | "lavender" | "coral"
-> = {
-  pending: "sun",
-  paid: "mint",
-  in_production: "sky",
-  shipped: "sky",
-  delivered: "mint",
-  given: "mint",
-  refunded: "lavender",
-  cancelled: "coral",
-  abandoned: "coral",
+export const ORDER_STATUS_TONES: Record<OrderStatus, StatusTone> = {
+  pending: "attention",
+  paid: "success",
+  in_production: "info",
+  shipped: "info",
+  delivered: "success",
+  given: "success",
+  refunded: "neutral",
+  cancelled: "danger",
+  abandoned: "neutral",
 };
 
 export const ORDER_KIND_LABELS: Record<OrderKind, string> = {

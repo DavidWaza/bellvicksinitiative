@@ -1,4 +1,5 @@
 import * as yup from "yup";
+import type { StatusTone } from "~/utils/status";
 import type { Database } from "~/shared/database.types";
 
 /**
@@ -19,10 +20,10 @@ export const PUBLISH_STATUS_LABELS: Record<PublishStatus, string> = {
   published: "In the shop",
   archived: "Archived",
 };
-export const PUBLISH_STATUS_TONES: Record<PublishStatus, "sun" | "mint" | "lavender"> = {
-  draft: "sun",
-  published: "mint",
-  archived: "lavender",
+export const PUBLISH_STATUS_TONES: Record<PublishStatus, StatusTone> = {
+  draft: "attention",
+  published: "success",
+  archived: "neutral",
 };
 
 /** DUPLICATED from features/site/shop/domain/shop-types.ts (SHOP_CATEGORIES): keep in step. */
@@ -42,18 +43,8 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** The bucket's own limit is 5 MB; the editor shrinks photos well below it. */
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
-/** "Give Hope T-shirt" → "give-hope-tshirt". */
-export function slugify(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/, "");
-}
+/** "Give Hope T-shirt" → "give-hope-tshirt" (shared/slug.ts). */
+export { slugify } from "~/shared/slug";
 
 const variantSchema = yup.object({
   /** Existing variant's id; absent for a new one. */

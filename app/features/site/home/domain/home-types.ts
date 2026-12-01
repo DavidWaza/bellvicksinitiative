@@ -66,12 +66,11 @@ export interface HomeBooksTeaser {
   ageBands: string[];
 }
 
-export type CauseLocation = "Keffi" | "Gwagwalada" | "Lokoja";
-
+/** A cause card (causes live in the database, admin → Causes). `id` is the cause's slug. */
 export interface HomeCause {
   id: string;
   title: string;
-  location: CauseLocation;
+  location: string;
   summary: string;
   /** e.g. "SDG 2 · Zero Hunger" */
   tag?: string;
@@ -91,13 +90,18 @@ export interface HomeStory {
   image: ImageSlot;
 }
 
+/** A published news post or story (admin → News). The section is hidden when there are none. */
 export interface HomeNewsPost {
   id: string;
-  title: Content<string>;
-  category: Content<string>;
+  title: string;
+  /** "" when staff left it empty. */
+  category: string;
+  excerpt: string;
   /** ISO date; formatted at the call site with formatDisplayDate. */
-  publishedAt: Content<string>;
+  publishedAt: string;
   image: ImageSlot;
+  /** The article's page. */
+  href: string;
 }
 
 export interface HomeTestimonial {

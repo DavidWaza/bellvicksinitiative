@@ -1,4 +1,5 @@
 import type { Database } from "~/shared/database.types";
+import type { StatusTone } from "~/utils/status";
 
 /**
  * Donations in the admin: one-off gifts paid through Paystack, and pledges (one-off or monthly)
@@ -20,18 +21,15 @@ export const DONATION_STATUS_LABELS: Record<DonationStatus, string> = {
   abandoned: "Abandoned",
 };
 
-export const DONATION_STATUS_TONES: Record<
-  DonationStatus,
-  "sun" | "mint" | "sky" | "lavender" | "coral"
-> = {
-  pending: "sun",
-  paid: "mint",
-  pledged: "sun",
-  followed_up: "sky",
-  received: "mint",
-  lapsed: "coral",
-  refunded: "lavender",
-  abandoned: "coral",
+export const DONATION_STATUS_TONES: Record<DonationStatus, StatusTone> = {
+  pending: "attention",
+  paid: "success",
+  pledged: "attention",
+  followed_up: "info",
+  received: "success",
+  lapsed: "danger",
+  refunded: "neutral",
+  abandoned: "neutral",
 };
 
 export const DONATION_KIND_LABELS: Record<DonationKind, string> = {

@@ -55,6 +55,8 @@ export default defineEventHandler(async (event) => {
   const status = STATUS[body.type ?? ""];
   const resendId = body.data?.email_id;
   if (status && resendId && dbEnabled())
-    event.waitUntil(updateRecord("email_outbox", { resend_id: resendId }, { status }).then(() => undefined));
+    event.waitUntil(
+      updateRecord("email_outbox", { resend_id: resendId }, { status }).then(() => undefined),
+    );
   return { ok: true };
 });

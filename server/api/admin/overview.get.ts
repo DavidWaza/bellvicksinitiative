@@ -16,7 +16,11 @@ export default defineEventHandler(async (event) => {
 
   const [paidWeek, toMake, pendingOrders, newForms, pledges, offers, failedEmails, recent] =
     await Promise.all([
-      db.from("orders").select("total_kobo").in("status", ["paid", "in_production", "shipped", "delivered", "given"]).gte("paid_at", weekAgo),
+      db
+        .from("orders")
+        .select("total_kobo")
+        .in("status", ["paid", "in_production", "shipped", "delivered", "given"])
+        .gte("paid_at", weekAgo),
       count(db.from("orders").select("id", head).eq("status", "paid").eq("kind", "storybook")),
       count(db.from("orders").select("id", head).eq("status", "pending")),
       count(db.from("form_submissions").select("id", head).eq("status", "new")),

@@ -13,24 +13,35 @@ import {
 import type { EmailAttachment, SiteEmail } from "../../utils/email";
 
 /**
- * POST /api/shop/donate-item — "Donate an item" to The Giving Shop. multipart/form-data: `data`
- * (JSON, validated with the same yup schema as the browser), 1–4 `photos`, and optionally a
- * `receipt` and a `proof` (photo or PDF). Emails the DONATIONS inbox with everything attached and a
+ * POST /api/shop/donate-item — "Donate an item" to The Giving Shop. JSON `{ fields: { data },
+ * upload }`: `data` is validated with the same yup schema as the browser; the files (1–4 `photos`,
+ * optionally a `receipt` and a `proof`, photo or PDF) were sent straight to private storage first
+ * (server/utils/uploads.ts), and their real types are read from their bytes. Emails the DONATIONS inbox with everything attached and a
  * reference, so the team can reply on WhatsApp or email and arrange pickup.
  */
 const IMAGES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_PHOTO = 2.5 * 1024 * 1024;
-const MAX_TOTAL = 4.3 * 1024 * 1024;
+const MAX_PHOTO = 10 * 1024 * 1024;
+/** What we attach to one email (Resend accepts 40 MB). */
+const MAX_TOTAL = 30 * 1024 * 1024;
 
 type Rows = SiteEmail["fields"];
 const heading = (title: string): Rows[number] => [title, "", "heading"];
 const label = (options: { value: string; label: string }[], value: unknown) =>
   options.find((o) => o.value === value)?.label ?? String(value ?? "");
 const ext = (type?: string) =>
-  type === "application/pdf" ? "pdf" : type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+  type === "application/pdf"
+    ? "pdf"
+    : type === "image/png"
+      ? "png"
+      : type === "image/webp"
+        ? "webp"
+        : "jpg";
 
 export default defineEventHandler(async (event) => {
-  const parts = (await readMultipartFormData(event)) ?? [];
+  const form = await readUploadedForm(event, "item-donation");
+  if ("error" in form) return apiFail(form.error);
+  const parts = form.parts;
+  event.waitUntil(form.discard()); // filed below; the holding copies go
   let raw: unknown;
   try {
     raw = JSON.parse(parts.find((p) => p.name === "data")?.data.toString("utf8") ?? "");
@@ -45,17 +56,24 @@ export default defineEventHandler(async (event) => {
     return apiFail(e instanceof Error ? e.message : "Please check the form.");
   }
 
-  const photos = parts.filter((p) => p.name === "photos" && p.data?.length).slice(0, MAX_ITEM_PHOTOS);
-  const receipt = v.hasReceipt === "yes" ? parts.find((p) => p.name === "receipt" && p.data?.length) : undefined;
-  const proof = v.hasReceipt === "no" ? parts.find((p) => p.name === "proof" && p.data?.length) : undefined;
+  const photos = parts
+    .filter((p) => p.name === "photos" && p.data?.length)
+    .slice(0, MAX_ITEM_PHOTOS);
+  const receipt =
+    v.hasReceipt === "yes" ? parts.find((p) => p.name === "receipt" && p.data?.length) : undefined;
+  const proof =
+    v.hasReceipt === "no" ? parts.find((p) => p.name === "proof" && p.data?.length) : undefined;
 
   if (!photos.length) return apiFail("Please add at least one photo of the item.");
-  if (v.hasReceipt === "yes" && !receipt) return apiFail("Please add a photo or PDF of the receipt.");
+  if (v.hasReceipt === "yes" && !receipt)
+    return apiFail("Please add a photo or PDF of the receipt.");
   let total = 0;
   for (const p of photos) {
     total += p.data.length;
-    if (!p.type || !IMAGES.has(p.type)) return apiFail("Item photos must be JPG, PNG or WebP images.");
-    if (p.data.length > MAX_PHOTO) return apiFail("A photo is too large. Please use a smaller one.");
+    if (!p.type || !IMAGES.has(p.type))
+      return apiFail("Item photos must be JPG, PNG or WebP images.");
+    if (p.data.length > MAX_PHOTO)
+      return apiFail("A photo is too large. Please use a smaller one.");
   }
   for (const doc of [receipt, proof]) {
     if (!doc) continue;
@@ -65,7 +83,8 @@ export default defineEventHandler(async (event) => {
     if (doc.data.length > MAX_RECEIPT_BYTES)
       return apiFail("The receipt or proof is too large (2 MB at most).");
   }
-  if (total > MAX_TOTAL) return apiFail("The files are too large together. Please use fewer or smaller photos.");
+  if (total > MAX_TOTAL)
+    return apiFail("The files are too large together. Please use fewer or smaller photos.");
 
   const ip = clientIp(event);
   if (!(await underFormLimit(ip)))
@@ -107,9 +126,21 @@ export default defineEventHandler(async (event) => {
   ];
 
   const attachments: EmailAttachment[] = [
-    ...photos.map((p, i) => ({ filename: `${ref}-item-${i + 1}.${ext(p.type)}`, content: p.data.toString("base64") })),
-    ...(receipt ? [{ filename: `${ref}-receipt.${ext(receipt.type)}`, content: receipt.data.toString("base64") }] : []),
-    ...(proof ? [{ filename: `${ref}-proof.${ext(proof.type)}`, content: proof.data.toString("base64") }] : []),
+    ...photos.map((p, i) => ({
+      filename: `${ref}-item-${i + 1}.${ext(p.type)}`,
+      content: p.data.toString("base64"),
+    })),
+    ...(receipt
+      ? [
+          {
+            filename: `${ref}-receipt.${ext(receipt.type)}`,
+            content: receipt.data.toString("base64"),
+          },
+        ]
+      : []),
+    ...(proof
+      ? [{ filename: `${ref}-proof.${ext(proof.type)}`, content: proof.data.toString("base64") }]
+      : []),
   ];
 
   // Records first: the offer (status "new" in the admin's review pipeline), then its photos,
@@ -130,7 +161,13 @@ export default defineEventHandler(async (event) => {
     ];
     const stored = await Promise.all(
       uploads.map(async (u) => {
-        const path = await savePrivateFile("item-donations", ref, u.name, u.part.data, u.part.type!);
+        const path = await savePrivateFile(
+          "item-donations",
+          ref,
+          u.name,
+          u.part.data,
+          u.part.type!,
+        );
         return path ? { item_donation_id: offerId, kind: u.kind, storage_path: path } : null;
       }),
     );

@@ -35,7 +35,11 @@ export function productPhotoUrl(path: string): string {
 }
 
 /** Without the database: no products, BGAI's gift list, delivery not set. */
-const BUILT_IN: () => Catalogue = () => ({ products: [], gifts: GIFT_ITEMS, settings: { deliveryNgn: -1 } });
+const BUILT_IN: () => Catalogue = () => ({
+  products: [],
+  gifts: GIFT_ITEMS,
+  settings: { deliveryNgn: -1 },
+});
 
 const isIcon = (s: string): s is GiftItem["icon"] => (GIFT_ICONS as readonly string[]).includes(s);
 const isTone = (s: string): s is GiftItem["tone"] => (GIFT_TONES as readonly string[]).includes(s);
@@ -70,7 +74,13 @@ function toProduct(r: ProductRow): Product {
     .sort((a, b) => a.sort - b.sort)
     .map((i) => {
       const url = productPhotoUrl(i.storage_path);
-      return { slot: url, src: url, alt: i.alt || r.name, consent: "not-required", source: "bellvicks" };
+      return {
+        slot: url,
+        src: url,
+        alt: i.alt || r.name,
+        consent: "not-required",
+        source: "bellvicks",
+      };
     });
   const variants = [...r.product_variants].sort((a, b) => a.sort - b.sort);
   const colours: ProductColour[] = [];
@@ -85,7 +95,10 @@ function toProduct(r: ProductRow): Product {
     category: r.category,
     price: r.price_kobo / 100,
     summary: r.summary,
-    description: r.description.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
+    description: r.description
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean),
     details: r.details.filter(Boolean),
     image: images[0] ?? { slot: "", alt: r.name, consent: "not-required", source: "none" },
     images,

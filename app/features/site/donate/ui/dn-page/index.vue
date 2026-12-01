@@ -42,7 +42,7 @@
               <NSelect
                 :id="f.id"
                 v-model="target"
-                :options="DONATION_TARGETS"
+                :options="targetOptions"
                 :aria-describedby="f.describedby"
                 :invalid="f.invalid"
               />
@@ -236,7 +236,7 @@ import type { IconName } from "~/utils/icons";
 import type { Tone } from "~/utils/tones";
 import {
   canPayOnline,
-  DONATION_TARGETS,
+  GREATEST_NEED,
   FREQUENCIES,
   MAX_ONLINE_GIFT_NGN,
   MIN_ONLINE_GIFT_NGN,
@@ -260,10 +260,23 @@ const { defineField, errors, handleSubmit, resetForm, isSubmitting, setFieldErro
   },
 });
 const [target] = defineField("target");
-// The page is prerendered without a query string, so ?cause=… is applied after mount
-// (applying it during setup would make the server and client HTML disagree).
+// The causes live in the database and load in the browser. The page is prerendered without a
+// query string, so ?cause=… is applied after mount (during setup the server and client HTML
+// would disagree), and only once the causes are known: an unknown or deleted cause falls back
+// to "Where it's needed most".
+const { options: targetOptions, isLoaded: targetsLoaded } = useDonationTargets();
 onMounted(() => {
-  target.value = parseTarget(route.query.cause);
+  const wanted = parseTarget(route.query.cause);
+  watch(
+    targetsLoaded,
+    (loaded) => {
+      if (!loaded) return;
+      target.value = targetOptions.value.some((o) => o.value === wanted)
+        ? wanted
+        : GREATEST_NEED.value;
+    },
+    { immediate: true },
+  );
 });
 const [currency] = defineField("currency");
 const [frequency] = defineField("frequency");

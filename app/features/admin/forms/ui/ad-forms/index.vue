@@ -63,8 +63,8 @@
                 v-for="st in nextStatuses(s.status)"
                 :key="st"
                 size="sm"
-                variant="ghost"
-                color="brand"
+                :variant="st === 'approved' ? 'solid' : 'ghost'"
+                :color="st === 'declined' ? 'danger' : 'brand'"
                 :disabled="saving"
                 @click="onStatus(s.id, st)"
               >

@@ -104,7 +104,7 @@
         <ul role="list" class="mt-10 grid gap-6 md:grid-cols-2">
           <li v-for="drive in DRIVES" :key="drive.place" class="flex">
             <NuxtLink
-              :to="causePath(drive.cause)"
+              :to="{ path: ROUTES.causes, query: { location: drive.place } }"
               class="group grid w-full overflow-hidden rounded-3xl bg-base-0 shadow-soft sm:grid-cols-[0.9fr_1fr]"
             >
               <NBlobImage
@@ -139,7 +139,7 @@
 import { maskStyle } from "~/components/n/blob-image/mask-paths";
 import { photo } from "~/shared/photos";
 import { SAMPLE_COVERS } from "~/shared/storybook-samples";
-import { causePath, ROUTES, type CauseSlug } from "~/shared/site-routes";
+import { ROUTES } from "~/shared/site-routes";
 import type { IconName } from "~/utils/icons";
 import type { Tone } from "~/utils/tones";
 
@@ -168,21 +168,18 @@ const DRIVES: {
   place: string;
   title: string;
   text: string;
-  cause: CauseSlug;
   image: ReturnType<typeof photo>;
 }[] = [
   {
     place: "Keffi",
     title: "New books for Keffi",
     text: "New books and educational supplies for out-of-school children in Keffi.",
-    cause: "keffi-books",
     image: photo("/images/books/keffi.jpg", "childrenWithBooks", "Children reading in Keffi"),
   },
   {
     place: "Gwagwalada",
     title: "New books for Gwagwalada",
     text: "New books and educational supplies for out-of-school children in Gwagwalada.",
-    cause: "gwagwalada-books",
     image: photo(
       "/images/books/gwagwalada.jpg",
       "girlReadingToClass",

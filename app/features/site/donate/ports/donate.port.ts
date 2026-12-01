@@ -1,11 +1,13 @@
-import type { UseMutationReturnType } from "@tanstack/vue-query";
+import type { UseMutationReturnType, UseQueryReturnType } from "@tanstack/vue-query";
 import type { ApiResponse } from "~/shared/api-response";
-import type { DonationPledge, PaidDonation } from "../domain/donate-types";
+import type { DonationPledge, DonationTargetOption, PaidDonation } from "../domain/donate-types";
 
 type Received = { received: true };
 type PaymentStarted = { reference: string; authorizationUrl: string };
 
 export interface DonateServicePort {
+  /** The published causes a gift can go to (they live in the database). */
+  getCauses: () => Promise<ApiResponse<DonationTargetOption[]>>;
   /** A gift recorded for follow-up (currencies Paystack can't charge yet). */
   pledge: (input: DonationPledge) => Promise<ApiResponse<Received>>;
   /** Server opens a Paystack payment for a naira gift; returns its hosted page URL. */
@@ -33,4 +35,9 @@ export interface DonateMutationPort {
     string,
     unknown
   >;
+}
+
+/** Read port: the causes for the "Give to" picker. */
+export interface DonateQueryPort {
+  useCausesQuery: () => UseQueryReturnType<ApiResponse<DonationTargetOption[]>, Error>;
 }

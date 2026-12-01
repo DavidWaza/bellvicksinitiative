@@ -8,7 +8,9 @@ import {
 export default defineEventHandler(async (event) => {
   const staff = await requireStaff(event, FORM_HANDLERS);
   const q = getQuery(event);
-  const form = String(q.form ?? "").replace(/[^a-z-]/g, "").slice(0, 30);
+  const form = String(q.form ?? "")
+    .replace(/[^a-z-]/g, "")
+    .slice(0, 30);
   const status = String(q.status ?? "");
 
   const { rows, info, error } = await runPaged((from, to) => {

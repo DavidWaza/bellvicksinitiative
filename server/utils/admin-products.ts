@@ -65,7 +65,11 @@ const optionName = (v: { colour: string; size: string }) =>
  * Makes the product's options match `wanted` (in that order). Stock can never go below what
  * unpaid checkouts hold, and an option with units held can't be removed. Returns "" or a message.
  */
-export async function syncVariants(db: Db, productId: string, wanted: VariantInput[]): Promise<string> {
+export async function syncVariants(
+  db: Db,
+  productId: string,
+  wanted: VariantInput[],
+): Promise<string> {
   const { data: existing, error } = await db
     .from("product_variants")
     .select("id, colour, size, reserved")
@@ -86,7 +90,13 @@ export async function syncVariants(db: Db, productId: string, wanted: VariantInp
     return `${optionName(blocked)} can't be removed while unpaid checkouts hold ${blocked.reserved}. Try again later.`;
 
   if (removed.length) {
-    const { error: e } = await db.from("product_variants").delete().in("id", removed.map((v) => v.id));
+    const { error: e } = await db
+      .from("product_variants")
+      .delete()
+      .in(
+        "id",
+        removed.map((v) => v.id),
+      );
     if (e)
       return e.code === "23503"
         ? "An option that has been ordered can't be removed. Set its stock to 0 instead."
@@ -111,14 +121,10 @@ export async function syncVariants(db: Db, productId: string, wanted: VariantInp
   return "";
 }
 
-/** The file's real type from its first bytes (never trust the name or the browser's label). */
+/** A product photo's real type from its bytes: JPEG, PNG or WebP only (server/utils/uploads.ts). */
 export function sniffImage(data: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
-  if (data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "image/jpeg";
-  if (data.length > 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
-    return "image/png";
-  if (data.length > 12 && data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP")
-    return "image/webp";
-  return null;
+  const type = sniff(data);
+  return type === "image/jpeg" || type === "image/png" || type === "image/webp" ? type : null;
 }
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
@@ -148,7 +154,12 @@ export async function addProductPhoto(
     .maybeSingle();
   const { data: row, error } = await db
     .from("product_images")
-    .insert({ product_id: productId, storage_path: path, alt: alt.slice(0, 200), sort: (last?.sort ?? -1) + 1 })
+    .insert({
+      product_id: productId,
+      storage_path: path,
+      alt: alt.slice(0, 200),
+      sort: (last?.sort ?? -1) + 1,
+    })
     .select("id")
     .single();
   if (error) {

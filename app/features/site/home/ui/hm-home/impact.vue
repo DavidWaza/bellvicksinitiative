@@ -1,5 +1,11 @@
 <template>
-  <NSection tone="cream" spacing="none" aria-label="Our impact" class="pb-16 md:pb-24">
+  <NSection
+    id="impact"
+    tone="cream"
+    spacing="none"
+    aria-label="Our impact"
+    class="scroll-mt-20 pb-16 md:pb-24"
+  >
     <NContainer>
       <NCard v-reveal class="rounded-3xl">
         <ul

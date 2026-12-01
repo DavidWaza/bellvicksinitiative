@@ -37,11 +37,14 @@ export default defineEventHandler(async (event) => {
     console.error("[shop checkout] catalogue", e);
     return null;
   });
-  if (!catalogue) return apiFail("We couldn't start the payment just now. Please try again in a moment.");
+  if (!catalogue)
+    return apiFail("We couldn't start the payment just now. Please try again in a moment.");
   const { priced: lines, problems } = checkLines(sent, catalogue);
   // Something sold out, changed or was removed since the bag was filled: the buyer decides.
   if (problems.length || lines.length < sent.length)
-    return apiFail(`${problems[0] ?? "Something in your bag has changed."} Please check your bag and try again.`);
+    return apiFail(
+      `${problems[0] ?? "Something in your bag has changed."} Please check your bag and try again.`,
+    );
   const blocked = blockedReason(lines, catalogue.settings);
   if (blocked) return apiFail(blocked);
 
@@ -76,7 +79,12 @@ export default defineEventHandler(async (event) => {
     customer_email: customer.email,
     customer_phone: customer.phone,
     delivery: hasSelf
-      ? { address: customer.address, city: customer.city, state: customer.state, country: "Nigeria" }
+      ? {
+          address: customer.address,
+          city: customer.city,
+          state: customer.state,
+          country: "Nigeria",
+        }
       : { gifts_only: true },
     notes: customer.giftMessage ? `Message with the gift: ${customer.giftMessage}` : "",
     subtotal_kobo: kobo(totals.subtotal),
@@ -87,18 +95,18 @@ export default defineEventHandler(async (event) => {
     orderId !== null &&
     (
       await saveRecords(
-      "order_lines",
-      lines.map((l) => ({
-        order_id: orderId,
-        line_kind: l.kind === "gift" ? ("gift" as const) : ("product" as const),
-        product_id: l.productId ?? null,
-        variant_id: l.variantId ?? null,
-        gift_item_id: l.giftId ?? null,
-        title: l.name,
-        quantity: l.quantity,
-        unit_kobo: kobo(l.price),
-        options: { slug: l.slug, colour: l.colour ?? null, size: l.size ?? null } as never,
-      })),
+        "order_lines",
+        lines.map((l) => ({
+          order_id: orderId,
+          line_kind: l.kind === "gift" ? ("gift" as const) : ("product" as const),
+          product_id: l.productId ?? null,
+          variant_id: l.variantId ?? null,
+          gift_item_id: l.giftId ?? null,
+          title: l.name,
+          quantity: l.quantity,
+          unit_kobo: kobo(l.price),
+          options: { slug: l.slug, colour: l.colour ?? null, size: l.size ?? null } as never,
+        })),
       )
     ).length === lines.length;
   if (hasSelf) {
@@ -128,8 +136,16 @@ export default defineEventHandler(async (event) => {
           custom_fields: [
             { display_name: "Buyer", variable_name: "buyer", value: customer.fullName },
             { display_name: "Phone", variable_name: "phone", value: customer.phone },
-            { display_name: "For the buyer", variable_name: "for_buyer", value: summary("self") || "—" },
-            { display_name: "Gifts for children", variable_name: "gifts", value: summary("gift") || "—" },
+            {
+              display_name: "For the buyer",
+              variable_name: "for_buyer",
+              value: summary("self") || "—",
+            },
+            {
+              display_name: "Gifts for children",
+              variable_name: "gifts",
+              value: summary("gift") || "—",
+            },
           ],
           shop,
         },

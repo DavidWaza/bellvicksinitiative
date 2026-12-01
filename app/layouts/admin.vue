@@ -1,5 +1,7 @@
 <template>
   <div class="min-h-dvh bg-base-50 text-base-900">
+    <!-- The photo shapes (blob, circle…) used by previews of the website's sections. -->
+    <NMaskDefs />
     <!-- Top bar -->
     <header class="sticky top-0 z-30 border-b border-base-150 bg-base-0/95 backdrop-blur">
       <div class="flex h-16 items-center gap-3 px-4 lg:px-6">

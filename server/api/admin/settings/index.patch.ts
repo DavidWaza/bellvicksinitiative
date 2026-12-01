@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
   for (const key of keys) {
     const def = settingDef(key);
     if (!def) return apiFail("Unknown setting.");
-    if (def.ownerOnly && staff.role !== "owner") return apiFail("Only the owner can change where emails go.");
+    if (def.ownerOnly && staff.role !== "owner")
+      return apiFail("Only the owner can change where emails go.");
     const parsed = parseSetting(def, sent[key]);
     if ("error" in parsed) return apiFail(parsed.error);
     next[key] = parsed.value;

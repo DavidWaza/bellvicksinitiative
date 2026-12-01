@@ -29,7 +29,8 @@ async function redis<T>(...command: (string | number)[]): Promise<T> {
 const memory = new Map<string, { value: string; expires: number }>();
 /** Expired entries are only dropped when read; sweep now and then so a long run can't grow. */
 function memSet(key: string, value: string, expires: number) {
-  if (memory.size > 5_000) for (const [k, v] of memory) if (v.expires < Date.now()) memory.delete(k);
+  if (memory.size > 5_000)
+    for (const [k, v] of memory) if (v.expires < Date.now()) memory.delete(k);
   memory.set(key, { value, expires });
 }
 function memGet(key: string) {
@@ -74,7 +75,8 @@ const INCR_WITH_TTL =
 
 /** Adds 1 and returns the new count; the counter expires `ttlSeconds` after it was created. */
 export async function kvIncr(key: string, ttlSeconds: number): Promise<number> {
-  if (hasSharedStore()) return Number(await redis<number>("EVAL", INCR_WITH_TTL, 1, key, ttlSeconds));
+  if (hasSharedStore())
+    return Number(await redis<number>("EVAL", INCR_WITH_TTL, 1, key, ttlSeconds));
   const n = Number(memGet(key) ?? 0) + 1;
   memSet(key, String(n), memory.get(key)?.expires ?? Date.now() + ttlSeconds * 1000);
   return n;

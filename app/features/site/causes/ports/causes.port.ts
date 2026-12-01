@@ -2,7 +2,7 @@ import type { UseQueryReturnType } from "@tanstack/vue-query";
 import type { ApiResponse } from "~/shared/api-response";
 import type { Cause } from "../domain/cause-types";
 
-/** Transport port: answered by the mock today, HTTP later (swap in use-causes-deps.ts). */
+/** Transport port: answered over HTTP (swap point: use-causes-deps.ts). */
 export interface CausesServicePort {
   getCauses: () => Promise<ApiResponse<Cause[]>>;
   getCause: (slug: string) => Promise<ApiResponse<Cause | null>>;

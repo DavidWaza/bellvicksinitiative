@@ -13,6 +13,7 @@ export default defineEventHandler(async (event) => {
         .range(from, to),
     readPaging(event),
   );
-  if (error && error.code !== "PGRST103") return apiFail("We couldn't load the activity log just now.");
+  if (error && error.code !== "PGRST103")
+    return apiFail("We couldn't load the activity log just now.");
   return adminOk({ entries: rows, ...info });
 });

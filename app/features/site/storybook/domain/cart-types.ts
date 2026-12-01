@@ -158,22 +158,24 @@ export const checkoutSchema = yup.object({
 });
 export type CheckoutDetails = yup.InferType<typeof checkoutSchema>;
 
-/** What the browser sends to start a payment. */
+/**
+ * What the checkout hands the adapter: each book, with the child's photo (on the child's first
+ * book only) and the book's AI cover as data URLs from the cart. The adapter sends those files
+ * straight to private storage and posts only the rest, plus the upload ticket (`upload`): photo
+ * of book n is field `photo-n`, its cover `cover-n` (server/api/storybook/checkout.post.ts).
+ */
 export interface CheckoutRequest {
   customer: CheckoutDetails;
   items: (Pick<
     CartItem,
     "bookId" | "title" | "quantity" | "child" | "inspiredBy" | "photo" | "colouring"
   > & {
-    /** The book's AI cover, shrunk for the order email (JPEG data URL). */
+    /** The book's AI cover (JPEG data URL). */
     cover?: string;
-    /** There was an AI cover, but it didn't fit in the request (very large orders). */
-    coverOmitted?: boolean;
   })[];
+  /** Ticket for the uploaded photos and covers (set by the adapter). */
+  upload?: string;
 }
-
-/** A cover sent with an order is a JPEG data URL of at most this many characters (~300 KB). */
-export const MAX_ORDER_COVER_CHARS = 400_000;
 
 /** What the browser gets back after Paystack confirms a payment. */
 export interface PaidOrder {

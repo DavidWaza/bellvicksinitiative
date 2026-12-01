@@ -44,7 +44,7 @@ export default defineEventHandler(async (event) => {
   const donation: DonationMeta = {
     amountKobo,
     frequency: gift.frequency === "monthly" ? "monthly" : "once",
-    target: gift.target.slice(0, 40),
+    target: await knownTarget(gift.target),
     name: gift.name.slice(0, 120),
     email: gift.email.slice(0, 200),
     message: gift.message?.slice(0, 1500) || undefined,
@@ -77,7 +77,11 @@ export default defineEventHandler(async (event) => {
         // Shown as columns on the transaction in the Paystack dashboard.
         custom_fields: [
           { display_name: "Donor", variable_name: "donor", value: donation.name },
-          { display_name: "Give to", variable_name: "give_to", value: targetLabel(gift.target) },
+          {
+            display_name: "Give to",
+            variable_name: "give_to",
+            value: await targetLabel(donation.target),
+          },
           {
             display_name: "Frequency",
             variable_name: "frequency",

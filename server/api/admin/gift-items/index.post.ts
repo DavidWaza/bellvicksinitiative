@@ -16,7 +16,11 @@ export default defineEventHandler(async (event) => {
     .select("id")
     .single();
   if (error)
-    return apiFail(error.code === "23505" ? "Another item already uses that code." : "We couldn't add the item just now.");
+    return apiFail(
+      error.code === "23505"
+        ? "Another item already uses that code."
+        : "We couldn't add the item just now.",
+    );
   await audit(event, staff, "gift_item.create", "gift_items", data.id, null, input);
   return adminOk({ id: data.id });
 });

@@ -13,7 +13,8 @@ export default defineEventHandler(async (event) => {
 
   const change: { status?: SubmissionStatus; notes?: string } = {};
   if (body?.status !== undefined) {
-    if (!(String(body.status) in SUBMISSION_STATUS_LABELS)) return apiFail("Choose a valid status.");
+    if (!(String(body.status) in SUBMISSION_STATUS_LABELS))
+      return apiFail("Choose a valid status.");
     change.status = body.status as SubmissionStatus;
   }
   if (body?.notes !== undefined) change.notes = String(body.notes).slice(0, 2000);

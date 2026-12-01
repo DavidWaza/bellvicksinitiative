@@ -14,7 +14,10 @@ export default defineEventHandler(async (event) => {
   if (before.variants.some((v) => v.reserved > 0))
     return apiFail("Someone is checking out with this item right now. Try again later.");
 
-  const { data: images } = await staff.db.from("product_images").select("storage_path").eq("product_id", id);
+  const { data: images } = await staff.db
+    .from("product_images")
+    .select("storage_path")
+    .eq("product_id", id);
   const { error } = await staff.db.from("products").delete().eq("id", id);
   // The database refuses to delete anything that has been ordered (even if we couldn't see it).
   if (error)
@@ -27,7 +30,19 @@ export default defineEventHandler(async (event) => {
     await staff.db.storage.from(PRODUCT_PHOTO_BUCKET).remove(images.map((i) => i.storage_path));
   // An offer it came from goes back to "collected", ready to be listed again.
   if (before.itemOffer)
-    await staff.db.from("item_donations").update({ status: "collected" }).eq("id", before.itemOffer.id).eq("status", "listed");
-  await audit(event, staff, "product.delete", "products", id, { name: before.name, slug: before.slug }, null);
+    await staff.db
+      .from("item_donations")
+      .update({ status: "collected" })
+      .eq("id", before.itemOffer.id)
+      .eq("status", "listed");
+  await audit(
+    event,
+    staff,
+    "product.delete",
+    "products",
+    id,
+    { name: before.name, slug: before.slug },
+    null,
+  );
   return adminOk({ id });
 });

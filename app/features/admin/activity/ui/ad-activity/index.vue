@@ -95,6 +95,7 @@
 
 <script setup lang="ts">
 import { formatDisplayDateTime } from "~/utils/date-formatters";
+import type { StatusTone } from "~/utils/status";
 import { ACTION_LABELS, EMAIL_STATUS_LABELS, type AuditEntry } from "../../domain/activity-types";
 
 const EMAIL_FILTERS = [
@@ -140,8 +141,14 @@ const {
 useServedPage(changesPage, entriesPage);
 useServedPage(emailsPageNo, emailsPage);
 
-const toneOf = (s: string) =>
-  s === "failed" || s === "bounced" ? "coral" : s === "delayed" || s === "pending" ? "sun" : "mint";
+const toneOf = (s: string): StatusTone =>
+  s === "failed" || s === "bounced"
+    ? "danger"
+    : s === "delayed" || s === "pending"
+      ? "attention"
+      : s === "delivered"
+        ? "success"
+        : "info";
 
 /** "paid → shipped" for status changes. */
 function change(e: AuditEntry): string {

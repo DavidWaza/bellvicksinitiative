@@ -1,5 +1,5 @@
+import type { ImageSlot } from "~/shared/image";
 import { photo } from "~/shared/photos";
-import { sample } from "~/shared/sample-content";
 import { isReal, TODO_CONTENT, type Content } from "~/shared/todo-content";
 import type { IconName } from "~/utils/icons";
 import type { Tone } from "~/utils/tones";
@@ -20,8 +20,6 @@ export const ABOUT = {
   ],
   heroImage: photo("/images/about/hero.jpg", "girlReadingToClass", "Children learning together"),
   storyImage: photo("/images/about/story.jpg", "boyWithPencil", "Children in a classroom"),
-  /** CAC registration number. Shown only once real. */
-  registrationNumber: TODO_CONTENT as Content<string>,
 };
 
 export const VALUES: { title: string; text: string; icon: IconName; tone: Tone }[] = [
@@ -62,16 +60,24 @@ export interface TeamMember {
   id: string;
   name: Content<string>;
   role: Content<string>;
+  /** Their photo from the admin's library, if any. */
+  image?: ImageSlot;
 }
 
-export const TEAM: TeamMember[] = [
-  // SAMPLE names (shared/sample-content.ts): replace with the real team before launch.
-  { id: "t1", name: sample("Victoria Bello"), role: sample("Founder & Executive Director") },
-  { id: "t2", name: sample("Emeka Okafor"), role: sample("Programmes Lead") },
-  { id: "t3", name: sample("Aisha Yusuf"), role: sample("Volunteer Coordinator") },
-  { id: "t4", name: sample("Tobi Adeleke"), role: sample("Partnerships & Fundraising") },
-];
+/** What the About page gets from the admin: the team and the CAC number. */
+export interface AboutLive {
+  team: TeamMember[];
+  /** Corporate Affairs Commission registration number. Shown only once real. */
+  registrationNumber: Content<string>;
+}
 
-/** hasRealContent for the team section (hidden in production until names exist). */
-export const hasTeam = (showPlaceholders: boolean) =>
-  showPlaceholders || TEAM.some((m) => isReal(m.name));
+/** Shown only in development ("content needed") until real team members are added. */
+export const TEAM_PLACEHOLDERS: TeamMember[] = [1, 2, 3, 4].map((n) => ({
+  id: `t${n}`,
+  name: TODO_CONTENT,
+  role: TODO_CONTENT,
+}));
+
+/** hasRealContent for the team section (hidden in production until real names exist). */
+export const hasTeam = (team: TeamMember[], showPlaceholders: boolean) =>
+  showPlaceholders || team.some((m) => isReal(m.name));

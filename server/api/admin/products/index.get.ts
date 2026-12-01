@@ -10,9 +10,16 @@ export default defineEventHandler(async (event) => {
   const staff = await requireStaff(event, SHOP_MANAGERS);
   const q = getQuery(event);
   const status = String(q.status ?? "");
-  const search = String(q.q ?? "").replace(/[^\p{L}\p{N} -]/gu, "").trim().slice(0, 60);
+  const search = String(q.q ?? "")
+    .replace(/[^\p{L}\p{N} -]/gu, "")
+    .trim()
+    .slice(0, 60);
 
-  const { rows: data, info, error } = await runPaged((from, to) => {
+  const {
+    rows: data,
+    info,
+    error,
+  } = await runPaged((from, to) => {
     let query = staff.db
       .from("products")
       .select(

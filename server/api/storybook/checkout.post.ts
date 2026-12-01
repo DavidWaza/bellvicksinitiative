@@ -10,8 +10,6 @@ import {
   cartTotals,
   checkoutSchema,
   MAX_CART_LINES,
-  MAX_ORDER_COVER_CHARS,
-  MAX_PHOTO_CHARS,
   MAX_QUANTITY,
   type CheckoutRequest,
 } from "../../../app/features/site/storybook/domain/cart-types";
@@ -25,6 +23,10 @@ import {
  * has a database. Returns Paystack's hosted payment page URL; the customer comes back to
  * /checkout/complete, which verifies the payment server-side.
  *
+ * Each child's photo and each book's cover arrive as an upload ticket (`upload`; the browser sent
+ * the files straight to private storage): field `photo-n` / `cover-n` for book n. They're filed
+ * under orders/<month>/<reference>/ with the order, and the order email attaches them from there.
+ *
  * Off until NUXT_PAYSTACK_SECRET_KEY and the prices are set.
  */
 export default defineEventHandler(async (event) => {
@@ -32,7 +34,7 @@ export default defineEventHandler(async (event) => {
   if (!config.paystackSecretKey)
     return apiFail("Online payment isn't switched on yet. Please contact us to order.");
 
-  // Each attempt calls Paystack and holds photos in the shared store for a day: limit them.
+  // Each attempt calls Paystack and files photos: limit them.
   const hour = Math.floor(Date.now() / 3_600_000);
   if ((await kvIncr(`limit:sbcheckout:${clientIp(event)}:${hour}`, 3600)) > 20)
     return apiFail("Too many attempts just now. Please try again in an hour, or contact us.");
@@ -64,7 +66,8 @@ export default defineEventHandler(async (event) => {
     return apiFail("Your cart looks empty or out of date. Please refresh it.");
 
   const pricing = await storybookPricing().catch(() => null);
-  if (!pricing) return apiFail("We couldn't start the payment just now. Please try again in a moment.");
+  if (!pricing)
+    return apiFail("We couldn't start the payment just now. Please try again in a moment.");
   if (!canCharge(pricing, customer.zone))
     return apiFail("Prices for this delivery option aren't set yet. Please contact us to order.");
   if (items.some((i) => i.colouring) && !canChargeColouring(pricing))
@@ -80,27 +83,20 @@ export default defineEventHandler(async (event) => {
   const origin = siteOrigin(event);
   const clip = (s: unknown, max: number) => String(s ?? "").slice(0, max);
 
-  // Each child's shrunk photo (from the cart), held for the order email; Paystack metadata is too
-  // small for images. One photo per child, even if they have several books.
-  // The browser sends each child's photo once (on their first book), so "has a photo" is per child.
-  const photos: { child: string; content: string; ext: string }[] = [];
+  // The photos and covers the browser uploaded (checked: real image types, size limits).
+  const uploaded = await claimUploads(body?.upload, "order");
+  if ("error" in uploaded) return apiFail(uploaded.error);
+  const fileFor = (field: string) => uploaded.parts.find((p) => p.name === field) ?? null;
+  // One photo per child, even if they have several books (the browser sends it on their first).
   const childKey = (i: (typeof items)[number]) => `${i.child.name.trim()}-${i.child.age}`;
-  for (const i of items) {
-    const m =
-      typeof i.photo === "string" && i.photo.length <= MAX_PHOTO_CHARS
-        ? i.photo.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/)
-        : null;
-    if (m && !photos.some((p) => p.child === childKey(i)))
-      photos.push({ child: childKey(i), content: m[2]!, ext: m[1] === "jpeg" ? "jpg" : m[1]! });
+  const photos: { child: string; data: Buffer; type: string }[] = [];
+  for (const [n, i] of items.entries()) {
+    const f = fileFor(`photo-${n}`);
+    if (f && !photos.some((p) => p.child === childKey(i)))
+      photos.push({ child: childKey(i), data: f.data, type: f.type });
   }
   const hasPhoto = items.map((i) => photos.some((p) => p.child === childKey(i)));
-
-  // Each book's AI cover (shrunk by the browser), held for the order email like the photos.
-  const covers = items.map((i) =>
-    typeof i.cover === "string" && i.cover.length <= MAX_ORDER_COVER_CHARS
-      ? (i.cover.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/)?.[1] ?? null)
-      : null,
-  );
+  const covers = items.map((_, n) => fileFor(`cover-${n}`));
 
   const res = await paystackApi<{
     status: boolean;
@@ -157,7 +153,6 @@ export default defineEventHandler(async (event) => {
               .map((s) => clip(s, 80)),
             hasPhoto: hasPhoto[n],
             hasCover: Boolean(covers[n]),
-            coverOmitted: !covers[n] && i.coverOmitted === true,
             child: {
               name: clip(i.child.name, NAME_MAX),
               age: i.child.age,
@@ -181,8 +176,6 @@ export default defineEventHandler(async (event) => {
 
   if (!res?.status || !res.data?.authorization_url)
     return apiFail("We couldn't start the payment just now. Please try again in a moment.");
-
-  await Promise.all([holdOrderPhotos(reference, photos), holdOrderCovers(reference, covers)]);
 
   // Records first: the order as PENDING (Paystack confirms it later), its lines, and the photos
   // and covers in the PRIVATE bucket (orders/…, readable only by fulfilment staff).
@@ -256,14 +249,21 @@ export default defineEventHandler(async (event) => {
     ).ids;
     const files = await Promise.all([
       ...photos.map(async (p) => {
-        const path = await savePrivateFile("orders", reference, `photo-${p.child}`, Buffer.from(p.content, "base64"), p.ext === "jpg" ? "image/jpeg" : `image/${p.ext}`);
-        return path ? { order_id: orderId, kind: "child_photo", storage_path: path } : null;
+        const path = await savePrivateFile("orders", reference, `photo-${p.child}`, p.data, p.type);
+        return path
+          ? { order_id: orderId, line_id: null, kind: "child_photo", storage_path: path }
+          : null;
       }),
       ...covers.map(async (c, n) => {
         if (!c) return null;
-        const path = await savePrivateFile("orders", reference, `cover-${n + 1}`, Buffer.from(c, "base64"), "image/jpeg");
+        const path = await savePrivateFile("orders", reference, `cover-${n + 1}`, c.data, c.type);
         return path
-          ? { order_id: orderId, line_id: bookLineIds[n] || null, kind: "cover", storage_path: path }
+          ? {
+              order_id: orderId,
+              line_id: bookLineIds[n] || null,
+              kind: "cover",
+              storage_path: path,
+            }
           : null;
       }),
     ]);
@@ -273,6 +273,8 @@ export default defineEventHandler(async (event) => {
     );
   }
 
+  // Filed under the order above: the holding copies can go.
+  event.waitUntil(uploaded.discard());
   return {
     status: true as const,
     message: "",

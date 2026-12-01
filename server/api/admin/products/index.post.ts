@@ -37,7 +37,14 @@ export default defineEventHandler(async (event) => {
         ? "Another product already uses that web address. Please change it."
         : "We couldn't create the product just now.",
     );
-  const problem = await syncVariants(staff.db, data.id, input.variants.map(({ id: _id, ...v }) => v));
-  await audit(event, staff, "product.create", "products", data.id, null, { name: input.name, slug: input.slug });
+  const problem = await syncVariants(
+    staff.db,
+    data.id,
+    input.variants.map(({ id: _id, ...v }) => v),
+  );
+  await audit(event, staff, "product.create", "products", data.id, null, {
+    name: input.name,
+    slug: input.slug,
+  });
   return adminOk({ id: data.id, warning: problem });
 });

@@ -14,7 +14,7 @@
       <NContainer>
         <ul v-if="hasPosts" role="list" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <li v-for="post in posts" :key="post.id" class="flex">
-            <NCard class="w-full">
+            <NCard class="relative w-full transition-shadow hover:shadow-lg">
               <article class="flex flex-1 flex-col">
                 <NCardMedia>
                   <NBlobImage
@@ -37,7 +37,15 @@
                   </div>
                   <h2 class="font-display text-xl leading-tight font-semibold text-forest-900">
                     <NTodo :content="post.title" label="Title" class="w-full">
-                      {{ post.title }}
+                      <!-- The whole card opens the preview (stretched button). -->
+                      <button
+                        type="button"
+                        class="cursor-pointer text-left after:absolute after:inset-0 hover:underline"
+                        aria-haspopup="dialog"
+                        @click="open = post"
+                      >
+                        {{ post.title }}
+                      </button>
                       <template #placeholder>Post title</template>
                     </NTodo>
                   </h2>
@@ -67,6 +75,8 @@
             </NButton>
           </template>
         </NEmptyState>
+
+        <NPostPreview :post="preview" @close="open = null" />
       </NContainer>
     </NSection>
   </div>
@@ -74,12 +84,29 @@
 
 <script setup lang="ts">
 import { SITE_INFO } from "~/shared/site-info";
-import { ROUTES } from "~/shared/site-routes";
+import { newsPostPath, ROUTES } from "~/shared/site-routes";
 import { formatDisplayDate, toIsoDate } from "~/utils/date-formatters";
 import type { PostKind } from "../../domain/news-types";
 
 const props = defineProps<{ kind: PostKind }>();
 const { posts, hasPosts } = useNews(props.kind);
+
+/** The post opened in the preview (null = closed); "Read the full story" goes to its page. */
+const open = ref<(typeof posts.value)[number] | null>(null);
+const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+const preview = computed(() =>
+  open.value
+    ? {
+        slug: open.value.slug,
+        title: text(open.value.title) ?? "",
+        category: text(open.value.category),
+        publishedAt: text(open.value.publishedAt),
+        excerpt: text(open.value.excerpt),
+        image: open.value.image,
+        href: newsPostPath(open.value.slug),
+      }
+    : null,
+);
 
 const COPY = {
   news: {

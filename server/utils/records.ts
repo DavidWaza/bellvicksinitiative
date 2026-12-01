@@ -178,7 +178,10 @@ export async function recordPaymentEvent(
  * update only matches a pending/abandoned order, so when both arrive together only one wins and
  * the timeline gets one "paid" entry. Shop orders also commit their reserved stock.
  */
-export async function markOrderPaid(reference: string, paystackId?: string | number): Promise<void> {
+export async function markOrderPaid(
+  reference: string,
+  paystackId?: string | number,
+): Promise<void> {
   if (!dbEnabled()) return;
   try {
     const { data, error } = await serviceClient()
@@ -194,7 +197,11 @@ export async function markOrderPaid(reference: string, paystackId?: string | num
     if (error) throw error;
     const order = data?.[0];
     if (!order) return; // already paid (or not ours)
-    await saveRecord("order_events", { order_id: order.id, type: "paid", note: "Confirmed with Paystack" });
+    await saveRecord("order_events", {
+      order_id: order.id,
+      type: "paid",
+      note: "Confirmed with Paystack",
+    });
     if (order.kind === "shop") {
       const { error: stockError } = await serviceClient().rpc("commit_order_stock", {
         p_order: order.id,
@@ -224,7 +231,11 @@ export async function reserveOrderStock(orderId: string): Promise<boolean> {
 /** An order that never reached Paystack (nothing reserved): removed, lines and all. */
 export async function deleteUnstartedOrder(orderId: string): Promise<void> {
   try {
-    const { error } = await serviceClient().from("orders").delete().eq("id", orderId).eq("status", "pending");
+    const { error } = await serviceClient()
+      .from("orders")
+      .delete()
+      .eq("id", orderId)
+      .eq("status", "pending");
     if (error) throw error;
   } catch (e) {
     log(`delete unstarted order ${orderId}`, e);
@@ -251,7 +262,10 @@ export async function abandonOrder(orderId: string, note: string): Promise<void>
 }
 
 /** A one-off gift confirmed by Paystack: pending → paid, once. */
-export async function markDonationPaid(reference: string, paystackId?: string | number): Promise<void> {
+export async function markDonationPaid(
+  reference: string,
+  paystackId?: string | number,
+): Promise<void> {
   if (!dbEnabled()) return;
   try {
     const { error } = await serviceClient()

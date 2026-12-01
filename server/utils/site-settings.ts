@@ -88,11 +88,7 @@ export function envInbox(inbox: InboxName): string {
  */
 function resolveInbox(inbox: InboxName, values: SettingValues): string {
   const set = (name: InboxName) => String(values[`email.inbox.${name}`] || "") || envInbox(name);
-  return (
-    set(inbox) ||
-    (inbox === "shop" ? set("donations") : "") ||
-    set("contact")
-  );
+  return set(inbox) || (inbox === "shop" ? set("donations") : "") || set("contact");
 }
 
 /** Where an inbox's emails go right now. */

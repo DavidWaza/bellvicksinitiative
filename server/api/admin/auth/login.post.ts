@@ -8,7 +8,9 @@ export default defineEventHandler(async (event) => {
   if (await tooManyAttempts(event)) return apiFail("Too many attempts. Please wait 15 minutes.");
 
   const body = await readBody<{ email?: unknown; password?: unknown }>(event).catch(() => null);
-  const email = String(body?.email ?? "").trim().toLowerCase();
+  const email = String(body?.email ?? "")
+    .trim()
+    .toLowerCase();
   const password = String(body?.password ?? "");
   if (!email || !password || email.length > 254 || password.length > 200)
     return apiFail("Enter your email and password.");

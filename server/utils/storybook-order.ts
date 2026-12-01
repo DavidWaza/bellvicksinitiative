@@ -2,9 +2,9 @@
  * Paid storybook orders: everything needed to email the storybook team ONE complete order.
  *
  * Paystack carries the order as metadata (books, each child's form details, delivery, totals). The
- * children's photos are too big for metadata, so the checkout hands them to `holdOrderPhotos`
- * (shared store, kept for a day); the order email attaches them. The email is sent by whichever comes
- * first, the customer's return to /checkout/complete or Paystack's webhook, and only once.
+ * children's photos and the covers are filed in private storage at checkout (order_files); the
+ * order email attaches them from there. The email is sent by whichever comes first, the customer's
+ * return to /checkout/complete or Paystack's webhook, and only once.
  */
 
 interface PaystackChild {
@@ -41,7 +41,6 @@ export interface PaystackTransaction {
         inspiredBy?: string[];
         hasPhoto?: boolean;
         hasCover?: boolean;
-        coverOmitted?: boolean;
         child?: PaystackChild;
       }[];
       customer?: Record<string, string | undefined>;
@@ -69,65 +68,37 @@ export function isGenuinePayment(tx: PaystackTransaction | undefined): tx is Pay
 }
 
 // ---------------------------------------------------------------------------------------------
-// Photos held between checkout and payment (shared store, see kv.ts; kept for a day).
+// The order's photos and covers, filed in private storage at checkout (order_files).
 
-type HeldPhoto = { child: string; content: string; ext: string };
 const DAY_SECONDS = 24 * 60 * 60;
-/** Stay well under the store's per-value limit (Upstash: 1 MB per request on the free plan). */
-const MAX_HELD_CHARS = 900_000;
-/** At most this many children's photos per order (MAX_CART_LINES allows 20 lines). */
-const MAX_HELD_PHOTOS = 20;
+type Attachment = { filename: string; content: string };
 
-/**
- * One store entry PER PHOTO (plus a count), so an order with many children never passes the
- * per-value limit; any single photo too large is left out (the email then says so).
- */
-export async function holdOrderPhotos(reference: string, photos: HeldPhoto[]): Promise<void> {
-  const kept = photos.filter((p) => p.content.length <= MAX_HELD_CHARS).slice(0, MAX_HELD_PHOTOS);
-  if (!kept.length) return;
-  await Promise.all([
-    ...kept.map((p, n) => kvSet(`order:photo:${reference}:${n}`, JSON.stringify(p), DAY_SECONDS)),
-    kvSet(`order:photos:${reference}`, String(kept.length), DAY_SECONDS),
-  ]);
-}
-
-async function heldPhotos(reference: string): Promise<HeldPhoto[]> {
-  const count = Math.min(Number((await kvGet(`order:photos:${reference}`).catch(() => null)) ?? 0), MAX_HELD_PHOTOS);
-  const photos = await Promise.all(
-    Array.from({ length: count }, (_, n) =>
-      kvGet(`order:photo:${reference}:${n}`)
-        .then((v) => (v ? (JSON.parse(v) as HeldPhoto) : null))
-        .catch(() => null),
-    ),
-  );
-  return photos.filter((p): p is HeldPhoto => p !== null);
-}
-
-/** Frees everything held for an order once its email has gone. */
-async function releaseHeld(reference: string, lines: number, photos: number) {
-  await Promise.all([
-    kvDel(`order:photos:${reference}`),
-    ...Array.from({ length: photos }, (_, n) => kvDel(`order:photo:${reference}:${n}`)),
-    ...Array.from({ length: lines }, (_, n) => kvDel(`order:cover:${reference}:${n}`)),
-  ]).catch(() => undefined); // they expire in a day anyway
-}
-
-/**
- * Each book's AI cover (base64 JPEG, ~100 KB), by cart line. One store entry per cover, so a
- * large order never passes the per-value limit. `null` = that book has no AI cover.
- */
-export async function holdOrderCovers(reference: string, covers: (string | null)[]) {
+/** Each child's photo, and each book's cover by its position in the order (from "cover-<n>"). */
+async function orderFiles(
+  reference: string,
+): Promise<{ photos: Attachment[]; covers: Map<number, Attachment> }> {
+  const result = { photos: [] as Attachment[], covers: new Map<number, Attachment>() };
+  if (!dbEnabled()) return result;
+  const db = serviceClient();
+  const { data: order } = await db
+    .from("orders")
+    .select("order_files(kind, storage_path, deleted_at)")
+    .eq("reference", reference)
+    .maybeSingle();
+  const files = (order?.order_files ?? []).filter((f) => !f.deleted_at);
   await Promise.all(
-    covers.map((c, n) =>
-      c && c.length <= MAX_HELD_CHARS
-        ? kvSet(`order:cover:${reference}:${n}`, c, DAY_SECONDS)
-        : undefined,
-    ),
+    files.map(async (f) => {
+      const { data: blob } = await db.storage.from("private-uploads").download(f.storage_path);
+      if (!blob) return;
+      const name = f.storage_path.split("/").pop() ?? "file.jpg";
+      const content = Buffer.from(await blob.arrayBuffer()).toString("base64");
+      if (f.kind === "child_photo")
+        result.photos.push({ filename: `${reference}-${name}`, content });
+      const n = f.kind === "cover" ? Number(name.match(/^cover-(\d+)\./)?.[1]) - 1 : -1;
+      if (n >= 0) result.covers.set(n, { filename: `${reference}-${name}`, content });
+    }),
   );
-}
-
-async function heldCover(reference: string, n: number): Promise<string | null> {
-  return (await kvGet(`order:cover:${reference}:${n}`).catch(() => null)) ?? null;
+  return result;
 }
 
 const fileSafe = (s: string) => s.replace(/[^\p{L}\p{N}-]+/gu, "-").replace(/^-+|-+$/g, "");
@@ -164,18 +135,20 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
     .filter(Boolean)
     .join(", ");
 
-  // The covers the customer chose, attached as "<ref>-book-1-<title>-<child>.jpg".
-  const covers = await Promise.all(
-    items.map(async (i, n) => {
-      const content = i.hasCover ? await heldCover(tx.reference, n) : null;
-      return content
-        ? {
-            filename: `${tx.reference}-book-${n + 1}-${fileSafe(i.title)}-${fileSafe(i.child?.name ?? "")}.jpg`,
-            content,
-          }
-        : null;
-    }),
-  );
+  // The photos and covers filed at checkout. Covers are renamed "<ref>-book-1-<title>-<child>.jpg".
+  const stored = await orderFiles(tx.reference).catch(() => ({
+    photos: [] as Attachment[],
+    covers: new Map<number, Attachment>(),
+  }));
+  const covers = items.map((i, n) => {
+    const file = i.hasCover ? stored.covers.get(n) : undefined;
+    return file
+      ? {
+          filename: `${tx.reference}-book-${n + 1}-${fileSafe(i.title)}-${fileSafe(i.child?.name ?? "")}.${file.filename.split(".").pop()}`,
+          content: file.content,
+        }
+      : null;
+  });
 
   const books = items
     .map((i, n) => {
@@ -196,10 +169,8 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
           covers[n]
             ? `attached (${covers[n]!.filename})`
             : i.hasCover
-              ? "chosen, but not held any more (server restarted): ask the customer"
-              : i.coverOmitted
-                ? "an AI cover was made, but the order was too large to send it: ask the customer"
-                : "the drawn stand-in (no AI cover was made for this book)"
+              ? "chosen, but it couldn't be attached: see the order in the admin"
+              : "the drawn stand-in (no AI cover was made for this book)"
         }`,
       ]
         .filter(Boolean)
@@ -207,7 +178,7 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
     })
     .join("\n\n");
 
-  const photos = await heldPhotos(tx.reference);
+  const photos = stored.photos;
   const missingPhotos = items.some((i) => i.hasPhoto) && !photos.length;
 
   try {
@@ -249,19 +220,12 @@ export async function emailPaidOrder(tx: PaystackTransaction): Promise<void> {
           photos.length
             ? `${photos.length} attached (one per child)`
             : missingPhotos
-              ? 'Not attached here (server restarted): see the "New storybook" email for each child, or ask the customer.'
+              ? 'Not attached here: see the order in the admin, or the "New storybook" email for each child.'
               : "None provided",
         ],
       ],
-      attachments: [
-        ...photos.map((p) => ({
-          filename: `${tx.reference}-${p.child.replace(/[^\p{L}\p{N}-]+/gu, "-")}.${p.ext}`,
-          content: p.content,
-        })),
-        ...covers.filter((c) => c !== null),
-      ],
+      attachments: [...photos, ...covers.filter((c) => c !== null)],
     });
-    await releaseHeld(tx.reference, items.length, photos.length);
   } catch (e) {
     await kvDel(marker).catch(() => undefined); // let the next attempt (reload or webhook retry) try again
     // oxlint-disable-next-line no-console

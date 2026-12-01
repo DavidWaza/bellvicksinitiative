@@ -14,10 +14,7 @@ import {
   volunteerSchema,
   VOLUNTEER_ROLES,
 } from "../../../app/features/site/involved/domain/involved-forms";
-import {
-  DONATION_TARGETS,
-  pledgeSchema,
-} from "../../../app/features/site/donate/domain/donate-types";
+import { pledgeSchema } from "../../../app/features/site/donate/domain/donate-types";
 import { newsletterSchema } from "../../../app/features/site/newsletter/domain/newsletter-types";
 
 /**
@@ -126,7 +123,7 @@ const FORMS: Record<string, { schema: AnyObjectSchema; inbox: Route; email: Buil
       fields: [
         ["Name", String(v.name)],
         ["Email", String(v.email)],
-        ["Cause", label(DONATION_TARGETS, v.target)],
+        ["Cause", String(v.targetLabel ?? "")],
         ["Amount", `${v.currency} ${Number(v.amount).toLocaleString("en-NG")}`],
         ["Frequency", v.frequency === "monthly" ? "Monthly" : "One-off"],
         ["Additional information", v.message as string],
@@ -186,7 +183,9 @@ async function record(
   inbox: Inbox,
   v: Record<string, unknown>,
 ): Promise<{ saved: boolean; related: { type: string; id: string } }> {
-  const email = String(v.email ?? "").trim().toLowerCase();
+  const email = String(v.email ?? "")
+    .trim()
+    .toLowerCase();
   if (key === "pledge") {
     const reference =
       `BVDP-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`.toUpperCase();
@@ -235,6 +234,12 @@ export default defineEventHandler(async (event) => {
   const ip = clientIp(event);
   if (!(await underFormLimit(ip)))
     return apiFail("You've sent several forms in a short time. Please try again in an hour.");
+
+  // A pledge's cause must be one the site shows (causes live in the database).
+  if (key === "pledge") {
+    values.target = await knownTarget(values.target);
+    values.targetLabel = await targetLabel(String(values.target));
+  }
 
   const inbox = typeof form.inbox === "function" ? form.inbox(values) : form.inbox;
   const { saved, related } = await record(key, inbox, values);

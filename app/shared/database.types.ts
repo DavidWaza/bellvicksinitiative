@@ -51,6 +51,267 @@ export type Database = {
         };
         Relationships: [];
       };
+      cause_content: {
+        Row: {
+          created_at: string;
+          focus_area: string;
+          location: string;
+          position: number;
+          published: boolean;
+          tag: string;
+          description: string;
+          goal_kobo: number | null;
+          media_id: string | null;
+          raised_kobo: number | null;
+          slug: string;
+          status: string | null;
+          summary: string;
+          supports: string[];
+          title: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          focus_area?: string;
+          location?: string;
+          position?: number;
+          published?: boolean;
+          tag?: string;
+          description?: string;
+          goal_kobo?: number | null;
+          media_id?: string | null;
+          raised_kobo?: number | null;
+          slug: string;
+          status?: string | null;
+          summary?: string;
+          supports?: string[];
+          title?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          focus_area?: string;
+          location?: string;
+          position?: number;
+          published?: boolean;
+          tag?: string;
+          description?: string;
+          goal_kobo?: number | null;
+          media_id?: string | null;
+          raised_kobo?: number | null;
+          slug?: string;
+          status?: string | null;
+          summary?: string;
+          supports?: string[];
+          title?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cause_content_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      content_blocks: {
+        Row: {
+          key: string;
+          updated_at: string;
+          updated_by: string | null;
+          value: Json;
+        };
+        Insert: {
+          key: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          value: Json;
+        };
+        Update: {
+          key?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          value?: Json;
+        };
+        Relationships: [];
+      };
+      media: {
+        Row: {
+          alt: string;
+          consent: string;
+          created_at: string;
+          created_by: string | null;
+          credit: string;
+          height: number | null;
+          id: string;
+          shows_child: boolean;
+          storage_path: string;
+          updated_at: string;
+          width: number | null;
+        };
+        Insert: {
+          alt?: string;
+          consent?: string;
+          created_at?: string;
+          created_by?: string | null;
+          credit?: string;
+          height?: number | null;
+          id?: string;
+          shows_child?: boolean;
+          storage_path: string;
+          updated_at?: string;
+          width?: number | null;
+        };
+        Update: {
+          alt?: string;
+          consent?: string;
+          created_at?: string;
+          created_by?: string | null;
+          credit?: string;
+          height?: number | null;
+          id?: string;
+          shows_child?: boolean;
+          storage_path?: string;
+          updated_at?: string;
+          width?: number | null;
+        };
+        Relationships: [];
+      };
+      news_posts: {
+        Row: {
+          body: string;
+          category: string;
+          created_at: string;
+          created_by: string | null;
+          excerpt: string;
+          id: string;
+          kind: string;
+          media_id: string | null;
+          published_at: string | null;
+          slug: string;
+          status: Database["public"]["Enums"]["publish_status"];
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          body?: string;
+          category?: string;
+          created_at?: string;
+          created_by?: string | null;
+          excerpt?: string;
+          id?: string;
+          kind?: string;
+          media_id?: string | null;
+          published_at?: string | null;
+          slug: string;
+          status?: Database["public"]["Enums"]["publish_status"];
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          body?: string;
+          category?: string;
+          created_at?: string;
+          created_by?: string | null;
+          excerpt?: string;
+          id?: string;
+          kind?: string;
+          media_id?: string | null;
+          published_at?: string | null;
+          slug?: string;
+          status?: Database["public"]["Enums"]["publish_status"];
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "news_posts_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      team_members: {
+        Row: {
+          created_at: string;
+          id: string;
+          media_id: string | null;
+          name: string;
+          role: string;
+          sort: number;
+          status: Database["public"]["Enums"]["publish_status"];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          media_id?: string | null;
+          name: string;
+          role?: string;
+          sort?: number;
+          status?: Database["public"]["Enums"]["publish_status"];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          media_id?: string | null;
+          name?: string;
+          role?: string;
+          sort?: number;
+          status?: Database["public"]["Enums"]["publish_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "team_members_media_id_fkey";
+            columns: ["media_id"];
+            isOneToOne: false;
+            referencedRelation: "media";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      testimonials: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          quote: string;
+          role: string;
+          sort: number;
+          status: Database["public"]["Enums"]["publish_status"];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          quote: string;
+          role?: string;
+          sort?: number;
+          status?: Database["public"]["Enums"]["publish_status"];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          quote?: string;
+          role?: string;
+          sort?: number;
+          status?: Database["public"]["Enums"]["publish_status"];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       donations: {
         Row: {
           amount_minor: number;
@@ -932,6 +1193,7 @@ export type Database = {
         Returns: string;
       };
       commit_order_stock: { Args: { p_order: string }; Returns: undefined };
+      erase_person: { Args: { p_email: string }; Returns: Json };
       product_order_count: { Args: { p_product: string }; Returns: number };
       release_order_stock: { Args: { p_order: string }; Returns: undefined };
       reserve_order_stock: { Args: { p_order: string }; Returns: boolean };

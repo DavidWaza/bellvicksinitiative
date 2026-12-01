@@ -1,6 +1,6 @@
 import { computed } from "vue";
 import { readApiData } from "~/shared/response-helpers";
-import { isPublishable, type Post, type PostKind } from "../domain/news-types";
+import { isPublishable, type Post, type PostDetail, type PostKind } from "../domain/news-types";
 import type { NewsQueryPort } from "../ports/news.port";
 
 /** hasRealContent lives here: production lists only publishable posts; dev shows placeholders. */
@@ -17,6 +17,16 @@ export default function useNewsApp(options: {
   return {
     posts,
     hasPosts: computed(() => posts.value.length > 0),
+    isLoading: query.isLoading,
+    suspense: query.suspense,
+  };
+}
+
+/** One article. `post` is null when it doesn't exist or isn't published (the page 404s). */
+export function usePostApp(options: { deps: { queryPort: NewsQueryPort }; slug: () => string }) {
+  const query = options.deps.queryPort.usePostQuery({ slug: options.slug });
+  return {
+    post: computed<PostDetail | null>(() => readApiData(query.data.value, null)),
     isLoading: query.isLoading,
     suspense: query.suspense,
   };

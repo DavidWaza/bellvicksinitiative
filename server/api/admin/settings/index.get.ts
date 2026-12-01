@@ -21,13 +21,20 @@ export default defineEventHandler(async (event) => {
   for (const def of SETTING_DEFS) {
     const raw = rows.get(def.key)?.value ?? def.fallback;
     values[def.key] =
-      def.kind === "money" ? (Number(raw) >= 0 ? Number(raw) / 100 : null) : (raw as number | string);
+      def.kind === "money"
+        ? Number(raw) >= 0
+          ? Number(raw) / 100
+          : null
+        : (raw as number | string);
     updated[def.key] = rows.get(def.key)?.updated_at ?? null;
   }
   return adminOk({
     values,
     updated,
-    inboxFallbacks: Object.fromEntries(INBOXES.map((i) => [i, envInbox(i)])) as Record<InboxName, string>,
+    inboxFallbacks: Object.fromEntries(INBOXES.map((i) => [i, envInbox(i)])) as Record<
+      InboxName,
+      string
+    >,
     canEditInboxes: staff.role === "owner",
   });
 });

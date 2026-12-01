@@ -57,7 +57,7 @@
             :key="to"
             size="sm"
             :variant="to === 'refunded' || to === 'lapsed' ? 'ghost' : 'solid'"
-            :color="to === 'refunded' || to === 'lapsed' ? 'coral' : 'brand'"
+            :color="to === 'refunded' || to === 'lapsed' ? 'danger' : 'brand'"
             :disabled="moving"
             @click="onMove(d.reference, to)"
           >

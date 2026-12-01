@@ -28,5 +28,8 @@ export default defineEventHandler(async (event) => {
     return query;
   }, readPaging(event));
   if (error && error.code !== "PGRST103") return apiFail("We couldn't load donations just now.");
-  return adminOk({ donations: rows.map((d) => ({ ...d, moves: donationMoves(d.status) })), ...info });
+  return adminOk({
+    donations: rows.map((d) => ({ ...d, moves: donationMoves(d.status) })),
+    ...info,
+  });
 });

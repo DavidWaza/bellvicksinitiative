@@ -11,6 +11,7 @@
     <NSection tone="white" aria-label="Causes">
       <NContainer>
         <NChoiceGroup
+          v-if="locations.length > 1"
           v-model="filter"
           legend="Filter by location"
           name="cause-location"
@@ -23,6 +24,12 @@
             <cs-list-card :cause="cause" />
           </li>
         </ul>
+        <p v-if="!isLoading && !visible.length" class="mt-8 text-base-550">
+          There are no causes to show just now. You can still
+          <NuxtLink :to="ROUTES.donate" class="font-bold text-forest-500 underline"
+            >give where it's needed most</NuxtLink
+          >.
+        </p>
         <div v-else aria-busy="true" class="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           <div v-for="i in 4" :key="i" class="h-[28rem] animate-pulse rounded-2xl bg-base-100" />
         </div>
@@ -70,17 +77,23 @@
 
 <script setup lang="ts">
 import { ROUTES } from "~/shared/site-routes";
-import { CAUSE_LOCATIONS, type CauseLocation } from "../../domain/cause-types";
 
-const { visible, location, setLocation, isLoading } = useCauses();
+const route = useRoute();
+const { visible, locations, location, setLocation, isLoading } = useCauses();
 
-const FILTERS = [
+const FILTERS = computed(() => [
   { value: "all", label: "All locations" },
-  ...CAUSE_LOCATIONS.map((l) => ({ value: l, label: l })),
-];
+  ...locations.value.map((l) => ({ value: l, label: l })),
+]);
 const filter = computed({
   get: () => location.value,
-  set: (v: string) => setLocation(v as CauseLocation | "all"),
+  set: (v: string) => setLocation(v),
+});
+// ?location=Keffi (linked from the book drives) applies after mount: the page is cached for
+// everyone, so the server always renders "All locations".
+onMounted(() => {
+  const wanted = String(route.query.location ?? "");
+  if (locations.value.includes(wanted)) setLocation(wanted);
 });
 
 const STEPS = [

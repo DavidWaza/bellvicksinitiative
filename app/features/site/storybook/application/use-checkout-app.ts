@@ -11,9 +11,8 @@ export default function useCheckoutApp(options: { deps: { mutationPort: Checkout
   async function startPayment(customer: CheckoutDetails, items: CartItem[]): Promise<string> {
     const res = await start.mutateAsync({
       customer,
-      // Everything the storybook team needs per book, including its AI cover (shrunk on the way
-      // out by the adapter). Each child's photo is sent ONCE (on their first book), keeping the
-      // request well under Vercel's 4.5 MB limit.
+      // Everything the storybook team needs per book, including its AI cover. Each child's photo
+      // is sent ONCE (on their first book). The adapter uploads both straight to storage.
       items: items.map(
         ({ bookId, title, quantity, child, inspiredBy, photo, coverUrl, colouring }, n) => ({
           bookId,

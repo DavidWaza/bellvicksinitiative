@@ -43,7 +43,7 @@ export default defineEventHandler(async (event) => {
     email: maskEmail(d.email || tx.customer?.email || ""),
     amount: tx.amount / 100,
     frequency: d.frequency,
-    target: targetLabel(d.target),
+    target: await targetLabel(d.target),
     name: d.name.trim().split(/\s+/)[0] ?? "",
   };
   return { status: true as const, message: "", data: paid };

@@ -1,5 +1,10 @@
 <template>
-  <NSection tone="cream" labelledby="story-title" class="cv-auto overflow-hidden pt-4 md:pt-8">
+  <NSection
+    id="featured-story"
+    tone="cream"
+    labelledby="story-title"
+    class="cv-auto scroll-mt-20 overflow-hidden pt-4 md:pt-8"
+  >
     <NContainer class="grid items-center gap-10 lg:grid-cols-[1fr_1fr_0.9fr] lg:gap-12">
       <div v-reveal class="relative mx-auto w-full max-w-[16rem] sm:max-w-sm lg:max-w-none">
         <NBlobImage

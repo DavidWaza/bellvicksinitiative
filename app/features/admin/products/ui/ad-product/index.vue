@@ -76,6 +76,7 @@
             <NButton
               v-if="product.status !== 'published'"
               size="sm"
+              color="brand"
               :disabled="busy || Boolean(readiness)"
               @click="onStatus('published')"
             >
@@ -132,7 +133,7 @@
               v-else
               size="sm"
               variant="ghost"
-              color="brand"
+              color="danger"
               :disabled="busy"
               @click="onDelete"
             >

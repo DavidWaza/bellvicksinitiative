@@ -118,7 +118,8 @@ export async function requireStaff(event: H3Event, roles?: StaffRole[]): Promise
     clearSessionCookies(event);
     deny(401, "Please sign in again.");
   }
-  if (claims(session.accessToken).aal !== "aal2") deny(401, "Please finish signing in with your code.");
+  if (claims(session.accessToken).aal !== "aal2")
+    deny(401, "Please finish signing in with your code.");
 
   const db = userClient(session.accessToken);
   const { data: staff } = await db

@@ -1,21 +1,19 @@
 /**
- * GET /api/cron/abandoned-checkouts — hourly (vercel.json). Orders still unpaid 24 hours after
- * checkout become "abandoned" and the stock they held goes back on sale
- * (public.abandon_stale_orders). If Paystack confirms one later after all, it's still marked paid
- * and the stock is taken then (flagged on the order if it sold out meanwhile).
+ * GET /api/cron/abandoned-checkouts — releases stock held by checkouts unpaid for 24 h and clears
+ * unclaimed uploads (server/utils/abandoned-checkouts.ts). Needs `Authorization: Bearer
+ * <CRON_SECRET>`. The daily job does the same; this route lets an outside scheduler run it hourly.
  */
 export default defineEventHandler(async (event) => {
   if (!cronAuthorised(event)) {
     setResponseStatus(event, 401);
     return { ok: false };
   }
-  if (!dbEnabled()) return { ok: true, abandoned: 0 };
-  const { data, error } = await serviceClient().rpc("abandon_stale_orders", { p_hours: 24 });
-  if (error) {
+  try {
+    return { ok: true, ...(await abandonStaleCheckouts()) };
+  } catch (e) {
     // oxlint-disable-next-line no-console
-    console.error("[cron abandoned-checkouts]", error);
+    console.error("[cron abandoned-checkouts]", e);
     setResponseStatus(event, 500);
     return { ok: false };
   }
-  return { ok: true, abandoned: data ?? 0 };
 });

@@ -1,16 +1,19 @@
 import type { ImageSlot } from "~/shared/image";
 import { isReal, type Content } from "~/shared/todo-content";
-import type { CauseSlug, FocusAreaSlug } from "~/shared/site-routes";
+import type { FocusAreaSlug } from "~/shared/site-routes";
 import type { Currency } from "~/utils/format-money";
 import type { CauseStatus } from "~/utils/status";
 
-export type CauseLocation = "Keffi" | "Gwagwalada" | "Lokoja";
-
-/** The causes slice's read model. The homepage keeps its own narrower copy (ARCHITECTURE §7). */
+/**
+ * The causes slice's read model. Causes live in the database (admin → Causes): staff add and
+ * delete them and set their location, focus area and tag. The homepage keeps its own narrower
+ * copy (ARCHITECTURE §7).
+ */
 export interface Cause {
-  slug: CauseSlug;
+  slug: string;
   title: string;
-  location: CauseLocation;
+  /** The town; the list's location filter is built from these. */
+  location: string;
   summary: string;
   /** Long description, one string per paragraph. */
   description: string[];
@@ -24,8 +27,6 @@ export interface Cause {
   currency: Currency;
   image: ImageSlot;
 }
-
-export const CAUSE_LOCATIONS: CauseLocation[] = ["Keffi", "Gwagwalada", "Lokoja"];
 
 /** True when both raised and goal are real numbers, so the progress bar can render. */
 export function hasFunding(cause: Cause): cause is Cause & { raised: number; goal: number } {

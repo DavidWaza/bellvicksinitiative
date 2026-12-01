@@ -1,16 +1,22 @@
 import { useNewsQueryAdapter } from "../adapters/news-query-adapter";
-import useNewsApp from "../application/use-news-app";
+import useNewsApp, { usePostApp } from "../application/use-news-app";
 import type { PostKind } from "../domain/news-types";
-import useNewsServiceMockAdapter from "../infrastructure/services/news-service-mock-adapter";
+import useNewsServiceHttpAdapter from "../infrastructure/services/news-service-http-adapter";
 
-/** THE SWAP POINT is the service line below. Prefetched on the server. */
+const deps = () => ({ queryPort: useNewsQueryAdapter(useNewsServiceHttpAdapter()) });
+
+/** THE SWAP POINT is `deps` above (posts come from the admin, Phase 6). Prefetched on the server. */
 export default function useNews(kind: PostKind) {
-  const service = useNewsServiceMockAdapter(); // ← swap for useNewsServiceHttpAdapter()
-  const app = useNewsApp({
-    deps: { queryPort: useNewsQueryAdapter(service) },
-    kind,
-    showPlaceholders: import.meta.dev,
+  const app = useNewsApp({ deps: deps(), kind, showPlaceholders: import.meta.dev });
+  onServerPrefetch(async () => {
+    await app.suspense();
   });
+  return app;
+}
+
+/** One article, prefetched on the server. */
+export function usePost(slug: () => string) {
+  const app = usePostApp({ deps: deps(), slug });
   onServerPrefetch(async () => {
     await app.suspense();
   });

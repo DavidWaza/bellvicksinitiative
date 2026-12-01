@@ -58,7 +58,7 @@
           <NButton
             size="sm"
             variant="ghost"
-            color="brand"
+            color="danger"
             class="ml-auto"
             :aria-label="`Remove photo ${i + 1}`"
             :disabled="busy"

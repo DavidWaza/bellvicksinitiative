@@ -1,6 +1,22 @@
 import { unwrapApiResponse } from "~/shared/api-envelope";
-import type { DonationPledge, PaidDonation } from "../domain/donate-types";
-import type { DonateMutationPort } from "../ports/donate.port";
+import { readApiData } from "~/shared/response-helpers";
+import {
+  GREATEST_NEED,
+  type DonationPledge,
+  type DonationTargetOption,
+  type PaidDonation,
+} from "../domain/donate-types";
+import type { DonateMutationPort, DonateQueryPort } from "../ports/donate.port";
+
+/** The "Give to" choices: where it's needed most, then each published cause. */
+export function useDonationTargetsApp(options: { deps: { queryPort: DonateQueryPort } }) {
+  const query = options.deps.queryPort.useCausesQuery();
+  const options_ = computed<DonationTargetOption[]>(() => [
+    GREATEST_NEED,
+    ...readApiData(query.data.value, [] as DonationTargetOption[]),
+  ]);
+  return { options: options_, isLoaded: computed(() => query.isSuccess.value) };
+}
 
 /** Donate use cases: pledge a gift, pay a naira gift through Paystack, confirm the payment. */
 export default function useDonateApp(options: { deps: { mutationPort: DonateMutationPort } }) {

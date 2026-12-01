@@ -27,9 +27,13 @@ export default defineEventHandler(async (event) => {
   if (body?.status !== undefined) {
     const to = String(body.status) as OfferStatus;
     if (!(to in OFFER_STATUS_LABELS) || !offerMoves(before.status).includes(to))
-      return apiFail(`An offer that's "${OFFER_STATUS_LABELS[before.status]}" can't be moved there.`);
+      return apiFail(
+        `An offer that's "${OFFER_STATUS_LABELS[before.status]}" can't be moved there.`,
+      );
     if (to === "declined") {
-      const reason = String(body.declineReason ?? "").trim().slice(0, 500);
+      const reason = String(body.declineReason ?? "")
+        .trim()
+        .slice(0, 500);
       if (!reason) return apiFail("Say why it's declined (for the team's records).");
       change.decline_reason = reason;
     }

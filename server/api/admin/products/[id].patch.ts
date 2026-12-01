@@ -19,7 +19,8 @@ export default defineEventHandler(async (event) => {
   const before = id ? await loadAdminProduct(staff.db, id) : null;
   if (!before) return apiFail("Product not found.");
   const body = await readBody<{ product?: unknown; status?: string }>(event).catch(() => null);
-  if (!body || (body.product === undefined && body.status === undefined)) return apiFail("Nothing to change.");
+  if (!body || (body.product === undefined && body.status === undefined))
+    return apiFail("Nothing to change.");
 
   if (body.product !== undefined) {
     let input;
@@ -30,8 +31,13 @@ export default defineEventHandler(async (event) => {
     }
     // A product in the shop must stay sellable.
     if (before.status === "published") {
-      const problem = publishProblem({ priceNgn: input.priceNgn, photos: before.images.length, variants: input.variants.length });
-      if (problem) return apiFail(problem.replace("before putting it in the shop", "while it's in the shop"));
+      const problem = publishProblem({
+        priceNgn: input.priceNgn,
+        photos: before.images.length,
+        variants: input.variants.length,
+      });
+      if (problem)
+        return apiFail(problem.replace("before putting it in the shop", "while it's in the shop"));
     }
     const { error } = await staff.db
       .from("products")
@@ -56,7 +62,15 @@ export default defineEventHandler(async (event) => {
           : "We couldn't save the product just now.",
       );
     const problem = await syncVariants(staff.db, id, input.variants);
-    await audit(event, staff, "product.update", "products", id, { name: before.name, priceNgn: before.priceNgn, variants: before.variants }, { name: input.name, priceNgn: input.priceNgn, variants: input.variants });
+    await audit(
+      event,
+      staff,
+      "product.update",
+      "products",
+      id,
+      { name: before.name, priceNgn: before.priceNgn, variants: before.variants },
+      { name: input.name, priceNgn: input.priceNgn, variants: input.variants },
+    );
     if (problem) return apiFail(`Details saved, but: ${problem}`);
   }
 
@@ -74,10 +88,21 @@ export default defineEventHandler(async (event) => {
     }
     const { error } = await staff.db
       .from("products")
-      .update({ status, ...(status === "published" ? { published_at: new Date().toISOString() } : {}) })
+      .update({
+        status,
+        ...(status === "published" ? { published_at: new Date().toISOString() } : {}),
+      })
       .eq("id", id);
     if (error) return apiFail("We couldn't change the status just now.");
-    await audit(event, staff, "product.status", "products", id, { status: before.status }, { status });
+    await audit(
+      event,
+      staff,
+      "product.status",
+      "products",
+      id,
+      { status: before.status },
+      { status },
+    );
   }
   return adminOk(await loadAdminProduct(staff.db, id));
 });

@@ -1,6 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { DonationTransaction } from "../../utils/donation";
-import type { ShopTransaction } from "../../utils/shop-order";
 
 /**
  * POST /api/paystack/webhook — Paystack calls this the moment a payment succeeds, even if the
@@ -33,39 +31,18 @@ export default defineEventHandler(async (event) => {
     return { ok: true };
   }
 
-  // Only successful charges for our storybook orders (references we issued start with BVSB-).
   const reference = body.data?.reference ?? "";
   // Every signed event is recorded once (payment_events: audit + repeat detection), in the
   // background so Paystack still gets its quick 200.
   if (reference) event.waitUntil(recordPaymentEvent(body.event ?? "unknown", reference, body));
-  if (body.event === "charge.success" && reference.startsWith("BVSB-")) {
-    // Answer Paystack straight away; verify and email in the background.
+  // Successful charges for our own references (storybook BVSB-, shop BVSH-, donation BVDN-):
+  // confirmed with Paystack, then marked paid and emailed once (server/utils/payments.ts). Later
+  // monthly charges carry Paystack's own references and are left to the Paystack dashboard.
+  if (body.event === "charge.success" && /^(BVSB|BVSH|BVDN)-/.test(reference))
     event.waitUntil(
-      paystackApi<{ data?: PaystackTransaction }>(
-        `/transaction/verify/${encodeURIComponent(reference)}`,
-      )
-        .then((res) => (isGenuinePayment(res?.data) ? handlePaidOrder(res.data) : undefined))
+      confirmPayment(reference)
+        .then(() => undefined)
         .catch(() => undefined),
     );
-  }
-  // Gifts from the Donate page (BVDN-). Later monthly charges carry Paystack's own references
-  // and are left to the Paystack dashboard.
-  if (body.event === "charge.success" && reference.startsWith(DONATION_REF_PREFIX)) {
-    event.waitUntil(
-      paystackApi<{ data?: DonationTransaction }>(
-        `/transaction/verify/${encodeURIComponent(reference)}`,
-      )
-        .then((res) => (isGenuineDonation(res?.data) ? handlePaidDonation(res.data) : undefined))
-        .catch(() => undefined),
-    );
-  }
-  // Giving Shop orders (BVSH-).
-  if (body.event === "charge.success" && reference.startsWith(SHOP_REF_PREFIX)) {
-    event.waitUntil(
-      paystackApi<{ data?: ShopTransaction }>(`/transaction/verify/${encodeURIComponent(reference)}`)
-        .then((res) => (isGenuineShopOrder(res?.data) ? handlePaidShopOrder(res.data) : undefined))
-        .catch(() => undefined),
-    );
-  }
   return { ok: true }; // always 200 quickly, so Paystack doesn't keep retrying
 });

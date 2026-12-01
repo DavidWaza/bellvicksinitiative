@@ -111,7 +111,13 @@
                   Ready for the shop? This makes a <strong>draft</strong> product with the donor's
                   photos. You then set the price and publish it.
                 </p>
-                <NButton size="sm" class="mt-2" :disabled="busy" @click="onConvert(o.id)">
+                <NButton
+                  size="sm"
+                  color="brand"
+                  class="mt-2"
+                  :disabled="busy"
+                  @click="onConvert(o.id)"
+                >
                   <NIcon name="shop" /> Create product
                 </NButton>
               </div>
@@ -122,7 +128,7 @@
                   <NButton
                     v-if="to !== 'declined'"
                     size="sm"
-                    variant="ghost"
+                    :variant="to === 'accepted' || to === 'collected' ? 'solid' : 'ghost'"
                     color="brand"
                     :disabled="busy"
                     @click="onMove(o.id, to)"
@@ -148,7 +154,8 @@
                 <NButton
                   size="sm"
                   variant="ghost"
-                  color="brand"
+                  color="danger"
+                  class="justify-self-start"
                   :disabled="busy || !reasons[o.id]?.trim()"
                   @click="onMove(o.id, 'declined')"
                 >

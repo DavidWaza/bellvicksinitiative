@@ -23,15 +23,16 @@ import type { EmailAttachment, SiteEmail } from "../../utils/email";
 
 /**
  * POST /api/sponsorship/sponsor | recipient — Back to School applications (the digitised paper
- * forms). multipart/form-data: `data` (JSON, validated with the same yup schema as the browser)
- * plus photos by field name. Sponsor applications go to the DONATIONS inbox, recipient
+ * forms). JSON `{ fields: { data }, upload }`: `data` is validated with the same yup schema as
+ * the browser; the photos (by field name) were sent straight to private storage first
+ * (server/utils/uploads.ts). Sponsor applications go to the DONATIONS inbox, recipient
  * applications to the CONTACT inbox, with the photos attached, a reference
  * number (the paper form's "No.") and, for recipients, a blank "For official use only" box.
  */
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
-/** Vercel accepts at most 4.5 MB per request; the browser shrinks photos first. */
-const MAX_FILE = 2.5 * 1024 * 1024;
-const MAX_TOTAL = 4.2 * 1024 * 1024;
+/** The browser shrinks photos first; these are only upper bounds (Resend accepts 40 MB an email). */
+const MAX_FILE = 10 * 1024 * 1024;
+const MAX_TOTAL = 30 * 1024 * 1024;
 
 type Rows = SiteEmail["fields"];
 const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
@@ -177,7 +178,10 @@ export default defineEventHandler(async (event) => {
   const form = getRouterParam(event, "form");
   if (form !== "sponsor" && form !== "recipient") return apiFail("Unknown form.");
 
-  const parts = (await readMultipartFormData(event)) ?? [];
+  const sent = await readUploadedForm(event, "sponsorship");
+  if ("error" in sent) return apiFail(sent.error);
+  const parts = sent.parts;
+  event.waitUntil(sent.discard()); // filed below; the holding copies go
   let raw: unknown;
   try {
     raw = JSON.parse(parts.find((p) => p.name === "data")?.data.toString("utf8") ?? "");

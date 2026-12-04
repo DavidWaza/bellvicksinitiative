@@ -145,7 +145,7 @@ async function readSiteContent(): Promise<SiteContent> {
       .limit(12),
     db
       .from("team_members")
-      .select(`id, name, role, media:media_id(${MEDIA})`)
+      .select(`id, name, role, bio, media:media_id(${MEDIA})`)
       .eq("status", "published")
       .order("sort")
       .limit(40),
@@ -192,9 +192,16 @@ async function readSiteContent(): Promise<SiteContent> {
       id: string;
       name: string;
       role: string;
+      bio: string;
       media: MediaRow | null;
     }[]
-  ).map((m) => ({ id: m.id, name: m.name, role: m.role, image: mediaSlot(m.media) }));
+  ).map((m) => ({
+    id: m.id,
+    name: m.name,
+    role: m.role,
+    bio: m.bio,
+    image: mediaSlot(m.media),
+  }));
   return content;
 }
 

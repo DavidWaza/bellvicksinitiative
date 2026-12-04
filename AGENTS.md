@@ -211,7 +211,7 @@ The plan is `docs/backend-architecture.md` (phases 0–7); setup steps are `supa
   (impact figures, homepage story, CAC number), `/admin/content/causes` (causes are rows: add, edit,
   hide or delete; see "Causes" below), `/admin/content/news`
   (news and stories, each with its own page `/news/<slug>`; "stories" is reserved),
-  `/admin/content/people` (testimonials, team) and `/admin/media` (the photo library). Slices
+  `/admin/content/people` (testimonials, team; each team member has an optional bio, migration 1300, shown on `/about` as the first paragraph plus a native `<details>` "Read full bio") and `/admin/media` (the photo library). Slices
   `admin/content` and `admin/media`; `<AdMediaPicker>` chooses library photos; every form has one
   yup schema shared with `server/api/admin/content/*`; `checkForm()` (`utils/form-check.ts`)
   shows the server's own rules beside each box. Tables (migration 1000): `media`,
@@ -369,10 +369,15 @@ The plan is `docs/backend-architecture.md` (phases 0–7); setup steps are `supa
     uses `useId()`, so only use it in eagerly hydrated or client-only (sheet) content.
   - **`hydrate-on-interaction` breaks Reka menus.** The first hover or tap only hydrates; the
     mega menu and mobile sheet didn't open. The header hydrates normally.
+- **The homepage hero follows `docs/inspiration/inspo-brightpath.webp`** (since 2026-12-04): a wide
+  group photo in the `wave` mask (bigger column, runs into the right margin on wide screens,
+  `focus` keeps both faces in the crop; preloaded: it's the LCP image), a spark doodle
+  and a handwritten "Better together ♡". The Africa mask, dotted map and Abuja pin are gone from
+  it (the `africa` mask and `NDotMap` remain for other pages). The photo is a stock stand-in at
+  slot `/images/home/hero-children.jpg`; a real one needs guardian consent.
 - **The dotted world map (`NDotMap`) must stay inline SVG on its own layer**
   (`will-change-transform`). The 948-dot path was being repainted by the animations above it,
-  which dominated TBT. As an `<img>` it became the LCP element (4.9s). The "floating" hero dots
-  are static for the same reason. Only the Abuja pin pulses.
+  which dominated TBT. As an `<img>` it became the LCP element (4.9s).
 - **`cv-auto` (`content-visibility: auto`) on below-the-fold sections** skips their layout until
   they're near the viewport. Don't use it on anything that paints outside its own box (the
   footer's leafy edge sits above the footer, so the footer doesn't use it).

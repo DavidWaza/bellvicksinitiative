@@ -60,6 +60,8 @@ export interface TeamMember {
   id: string;
   name: Content<string>;
   role: Content<string>;
+  /** Their biography as paragraphs (empty when none was entered). */
+  bio?: string[];
   /** Their photo from the admin's library, if any. */
   image?: ImageSlot;
 }

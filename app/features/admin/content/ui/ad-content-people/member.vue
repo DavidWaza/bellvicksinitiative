@@ -25,6 +25,22 @@
         />
       </NField>
     </div>
+    <NField
+      v-slot="f"
+      label="Biography"
+      optional
+      hint="Shown on the About page under their name. Leave a blank line between paragraphs."
+      :error="errors.bio"
+    >
+      <NTextarea
+        :id="f.id"
+        v-model="form.bio"
+        :rows="6"
+        maxlength="4000"
+        :invalid="f.invalid"
+        :aria-describedby="f.describedby"
+      />
+    </NField>
     <AdMediaPicker v-model="form.mediaId" :preview="item?.media ?? null" label="Photo (optional)" />
     <div class="flex flex-wrap gap-2">
       <NButton type="submit" size="sm" color="brand" :disabled="saving">
@@ -60,6 +76,7 @@ const emit = defineEmits<{ save: [input: TeamMemberInput, done: () => void]; rem
 const toForm = (m?: AdminTeamMember) => ({
   name: m?.name ?? "",
   role: m?.role ?? "",
+  bio: m?.bio ?? "",
   mediaId: m?.mediaId ?? null,
   status: m?.status ?? "published",
   sort: String(m?.sort ?? 0),

@@ -19,6 +19,10 @@ export default function useAboutServiceHttpAdapter(): AboutServicePort {
           id: m.id,
           name: m.name,
           role: m.role || TODO_CONTENT,
+          bio: (m.bio ?? "")
+            .split(/\n\s*\n/)
+            .map((p) => p.replace(/\s+/g, " ").trim())
+            .filter(Boolean),
           image: m.image ?? undefined,
         })),
         registrationNumber: res.data.cacNumber ?? TODO_CONTENT,

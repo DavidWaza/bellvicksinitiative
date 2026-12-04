@@ -18,10 +18,12 @@ export const HOME_COPY: HomeContent = {
     headlineTail: ".",
     supporting:
       "A world where every child and vulnerable person has access to education, opportunity and the resources they need to thrive.",
+    // Wide group photo in a wavy frame (docs/inspiration/inspo-brightpath.webp). Stock stand-in
+    // until a real, consented Bellvicks photo of children together is added at this slot.
     image: photo(
-      "/images/home/hero-child.jpg",
-      "girlSmiling",
-      "A smiling child looking at the camera",
+      "/images/home/hero-children.jpg",
+      "boysInUniform",
+      "Children from our programmes smiling together",
     ),
   },
 

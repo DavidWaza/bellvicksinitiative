@@ -78,49 +78,77 @@
       <NContainer>
         <NEyebrow>Our people</NEyebrow>
         <NHeading id="team-title" class="mt-4 text-forest-900">Meet the team</NHeading>
-        <ul role="list" class="mt-10 grid grid-cols-2 gap-6 lg:grid-cols-4">
+        <ul role="list" class="mt-10 grid items-start gap-6 md:grid-cols-2">
           <li
             v-for="(member, i) in team"
             :key="member.id"
-            class="flex flex-col items-center text-center"
+            class="flex flex-col gap-5 rounded-[2rem] bg-base-50 p-6 sm:p-8"
           >
-            <NBlobImage
-              v-if="member.image?.src"
-              :image="member.image"
-              mask="none"
-              sizes="xs:112px"
-              class="size-28 overflow-hidden rounded-full"
-            />
-            <span
-              v-else
-              aria-hidden="true"
-              :class="
-                cn(
-                  'flex size-28 items-end justify-center overflow-hidden rounded-full',
-                  TONE_CLASSES[TEAM_TONES[i % TEAM_TONES.length]!].mid,
-                )
-              "
-            >
-              <svg
-                viewBox="0 0 24 24"
+            <div class="flex items-center gap-5">
+              <NBlobImage
+                v-if="member.image?.src"
+                :image="member.image"
+                mask="none"
+                focus="50% 22%"
+                sizes="xs:128px"
+                class="size-24 shrink-0 overflow-hidden rounded-full sm:size-32"
+              />
+              <span
+                v-else
+                aria-hidden="true"
                 :class="
-                  cn('size-24 translate-y-2', TONE_CLASSES[TEAM_TONES[i % TEAM_TONES.length]!].ink)
+                  cn(
+                    'flex size-24 shrink-0 items-end justify-center overflow-hidden rounded-full sm:size-32',
+                    TONE_CLASSES[TEAM_TONES[i % TEAM_TONES.length]!].mid,
+                  )
                 "
               >
-                <circle cx="12" cy="9" r="4" fill="currentColor" />
-                <path d="M4 22c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5Z" fill="currentColor" />
-              </svg>
-            </span>
-            <p class="mt-4 font-bold text-base-900">
-              <NTodo :content="member.name" label="Name"
-                >{{ member.name }}<template #placeholder>Name</template></NTodo
-              >
-            </p>
-            <p class="mt-1 text-sm text-base-550">
-              <NTodo :content="member.role" label="Role"
-                >{{ member.role }}<template #placeholder>Role</template></NTodo
-              >
-            </p>
+                <svg
+                  viewBox="0 0 24 24"
+                  :class="
+                    cn(
+                      'size-20 translate-y-2 sm:size-28',
+                      TONE_CLASSES[TEAM_TONES[i % TEAM_TONES.length]!].ink,
+                    )
+                  "
+                >
+                  <circle cx="12" cy="9" r="4" fill="currentColor" />
+                  <path d="M4 22c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5Z" fill="currentColor" />
+                </svg>
+              </span>
+              <div>
+                <h3 class="font-display text-xl leading-snug font-semibold text-forest-900">
+                  <NTodo :content="member.name" label="Name"
+                    >{{ member.name }}<template #placeholder>Name</template></NTodo
+                  >
+                </h3>
+                <p class="mt-1 text-sm font-semibold text-accent-700">
+                  <NTodo :content="member.role" label="Role"
+                    >{{ member.role }}<template #placeholder>Role</template></NTodo
+                  >
+                </p>
+              </div>
+            </div>
+            <!-- The first paragraph shows; the rest opens with "Read full bio" (native, no JS). -->
+            <div v-if="member.bio?.length" class="grid gap-3 text-base-600">
+              <p>{{ member.bio[0] }}</p>
+              <details v-if="member.bio.length > 1" class="group">
+                <summary
+                  class="inline-flex cursor-pointer list-none items-center gap-1 font-semibold text-forest-600 hover:underline [&::-webkit-details-marker]:hidden"
+                >
+                  <span class="group-open:hidden">Read full bio</span>
+                  <span class="hidden group-open:inline">Show less</span>
+                  <NIcon
+                    name="caretDown"
+                    size="0.9rem"
+                    class="transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div class="mt-3 grid gap-3">
+                  <p v-for="(para, n) in member.bio.slice(1)" :key="n">{{ para }}</p>
+                </div>
+              </details>
+            </div>
           </li>
         </ul>
       </NContainer>

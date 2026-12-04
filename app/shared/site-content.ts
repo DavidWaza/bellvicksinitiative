@@ -42,7 +42,7 @@ export interface SiteContent {
   /** Published posts, newest first. */
   posts: PostSummary[];
   testimonials: { id: string; quote: string; name: string; role: string }[];
-  team: { id: string; name: string; role: string; image: ImageSlot | null }[];
+  team: { id: string; name: string; role: string; bio: string; image: ImageSlot | null }[];
   /** The Corporate Affairs Commission registration number. */
   cacNumber: string | null;
 }

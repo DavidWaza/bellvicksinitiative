@@ -30,7 +30,7 @@ async function list(event: H3Event, kind: Kind) {
   }
   const { data, error } = await staff.db
     .from("team_members")
-    .select(`id, name, role, status, sort, media_id, media:media_id(${MEDIA_FIELDS})`)
+    .select(`id, name, role, bio, status, sort, media_id, media:media_id(${MEDIA_FIELDS})`)
     .order("sort")
     .order("created_at")
     .limit(200);
@@ -39,6 +39,7 @@ async function list(event: H3Event, kind: Kind) {
     id: m.id,
     name: m.name,
     role: m.role,
+    bio: m.bio,
     status: m.status,
     sort: m.sort,
     mediaId: m.media_id,
@@ -64,6 +65,7 @@ async function rowFrom(staff: StaffSession, kind: Kind, body: unknown) {
   return {
     name: v.name,
     role: v.role,
+    bio: v.bio,
     media_id: v.mediaId,
     status: v.status as PublishStatus,
     sort: v.sort,

@@ -214,6 +214,7 @@ export type TestimonialInput = yup.InferType<typeof testimonialSchema>;
 export const teamMemberSchema = yup.object({
   name: yup.string().trim().required("Add their name.").max(80),
   role: yup.string().trim().max(80).default(""),
+  bio: yup.string().trim().max(4000, "Keep the biography under 4,000 characters.").default(""),
   mediaId,
   status: yup.string().oneOf(["draft", "published", "archived"]).default("draft"),
   sort: yup.number().integer().min(0).max(1000).default(0),

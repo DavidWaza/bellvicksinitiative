@@ -217,19 +217,6 @@
   --font-display: "Fraunces Variable", "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
-
-  --animate-pin-pulse: pin-pulse 2s ease-out infinite;
-}
-
-@keyframes pin-pulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
 }
 
 @keyframes draw {

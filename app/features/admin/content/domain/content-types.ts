@@ -80,6 +80,8 @@ export interface AdminTeamMember {
   id: string;
   name: string;
   role: string;
+  /** Plain paragraphs separated by blank lines. */
+  bio: string;
   mediaId: string | null;
   media: MediaRef | null;
   status: PublishStatus;

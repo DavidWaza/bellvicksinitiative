@@ -240,6 +240,7 @@ export type Database = {
       };
       team_members: {
         Row: {
+          bio: string;
           created_at: string;
           id: string;
           media_id: string | null;
@@ -250,6 +251,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          bio?: string;
           created_at?: string;
           id?: string;
           media_id?: string | null;
@@ -260,6 +262,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          bio?: string;
           created_at?: string;
           id?: string;
           media_id?: string | null;

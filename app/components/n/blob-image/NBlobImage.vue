@@ -16,6 +16,7 @@
       class="block size-full"
       :img-attrs="{
         class: 'size-full object-cover',
+        style: focus ? { objectPosition: focus } : undefined,
         fetchpriority: preload ? 'high' : undefined,
       }"
     />
@@ -69,6 +70,8 @@ const props = withDefaults(
     sizes?: string;
     /** The hero image: preloaded, eager, high priority. Everything else is lazy. */
     preload?: boolean;
+    /** Which part of the photo stays in view when the frame crops it (CSS object-position, e.g. "70% 50%"). */
+    focus?: string;
     class?: HTMLAttributes["class"];
   }>(),
   {
@@ -77,6 +80,7 @@ const props = withDefaults(
     src: undefined,
     alt: "",
     consent: "pending",
+    focus: undefined,
     sizes: "xs:100vw sm:100vw md:100vw lg:100vw",
   },
 );
